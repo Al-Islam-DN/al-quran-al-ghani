@@ -27,6 +27,7 @@ const RANGE_REPEAT_KEY = 'alquran_range_repeat';
 const RANGE_KEY = 'alquran_range';
 const MULTI_LISTENER_KEY = 'alquran_multi_listener';
 const MULTI_BOUNDS_KEY = 'alquran_multi_listener_bounds';
+const FEATURES_KEY = 'alquran_features';
 const JUZ_LISTENER_KEY = 'alquran_juz_listener';
 const SPEED_KEY = 'alquran_speed';
 const SCRIPT_KEY = 'alquran_script';
@@ -309,6 +310,8 @@ const elements = {
   noticeOverlay: document.getElementById('noticeOverlay'),
   noticeUnderstand: document.getElementById('noticeUnderstand'),
   tourButton: document.getElementById('tourButton'),
+  resetFeaturesButton: document.getElementById('resetFeaturesButton'),
+  featuresStatus: document.getElementById('featuresStatus'),
   tourPrompt: document.getElementById('tourPrompt'),
   tourPromptStart: document.getElementById('tourPromptStart'),
   tourPromptDismiss: document.getElementById('tourPromptDismiss'),
@@ -489,6 +492,21 @@ function readMultiListenerSetting() {
   return [];
 }
 
+const FEATURE_KEYS = ["muslimAi", "tour", "madeByBadge", "mic", "hifz", "echo", "wordByWord", "tafsir", "translation", "salahPage", "dailyPage", "multiListener", "juzListener", "repeating", "rangeFocus", "editScrollButton"];
+
+function readFeaturesSetting() {
+  const defaults = Object.fromEntries(FEATURE_KEYS.map((key) => [key, true]));
+  try {
+    const saved = JSON.parse(storageGet(FEATURES_KEY));
+    if (saved && typeof saved === 'object') {
+      FEATURE_KEYS.forEach((key) => {
+        if (typeof saved[key] === 'boolean') defaults[key] = saved[key];
+      });
+    }
+  } catch (error) { /* defaults all on */ }
+  return defaults;
+}
+
 function readMultiBoundsSetting() {
   try {
     const saved = JSON.parse(storageGet(MULTI_BOUNDS_KEY));
@@ -537,6 +555,7 @@ const state = {
   rangeFocus: false,
   multiSurahs: readMultiListenerSetting(),
   multiBounds: readMultiBoundsSetting(),
+  features: readFeaturesSetting(),
   juzListener: readJuzListenerSetting(),
   listenerMeta: null,
   playbackToken: 0,
@@ -888,7 +907,7 @@ function updateContinueCard() {
 }
 
 /* ---------------- Specific pages (hash routes) ----------------
-   #/home #/quran #/salah #/daily #/listen #/about — each page shows
+   #/home #/quran #/salah #/daily #/listen #/about #/settings — each page shows
    only its section; the reader opens on top of the Quran page.
    Ayah deep links (#9:118) keep working alongside page routes. */
 const PAGES = {
@@ -897,12 +916,13 @@ const PAGES = {
   salah: 'Salah Timings',
   daily: 'Quran Daily',
   listen: 'Listen',
-  about: 'About'
+  about: 'About',
+  settings: 'Settings'
 };
 const BASE_TITLE = ' ال قرآن ال غنی — Read, Listen, Reflect';
 
 function pageFromHash(hash) {
-  const match = String(hash || '').match(/^#\/(home|quran|salah|daily|listen|about)$/);
+  const match = String(hash || '').match(/^#\/(home|quran|salah|daily|listen|about|settings)$/);
   return match ? match[1] : null;
 }
 
@@ -919,6 +939,8 @@ function updateTopNav(activePage) {
 
 function showPage(page) {
   if (!PAGES[page]) page = 'home';
+  if (page === 'salah' && !featureEnabled('salahPage')) page = 'home';
+  if (page === 'daily' && !featureEnabled('dailyPage')) page = 'home';
   exitRangeFocus(false);
   stopAudio();
   stopMic();
@@ -2431,7 +2453,7 @@ function applyFontScale() {
 function setTranslationVisible(visible) {
   state.translationVisible = visible;
   elements.translationToggle.checked = visible;
-  elements.ayahList.classList.toggle('hide-translation', !visible);
+  elements.ayahList.classList.toggle('hide-translation', !visible || !featureEnabled('translation'));
   storageSet(TRANSLATION_KEY, String(visible));
 }
 
@@ -3522,6 +3544,71 @@ function updateReciterUi() {
   }
 }
 
+/* ---------------- Feature on/off settings ---------------- */
+function featureEnabled(key) {
+  return !state.features || state.features[key] !== false;
+}
+function effectiveAyahRepeatCount() {
+  return featureEnabled('repeating') ? state.ayahRepeatCount : 1;
+}
+function effectiveRangeRepeatCount() {
+  return featureEnabled('repeating') ? state.rangeRepeatCount : 1;
+}
+function persistFeatures() {
+  storageSet(FEATURES_KEY, JSON.stringify(state.features));
+}
+function applyFeatures() {
+  FEATURE_KEYS.forEach((key) => {
+    document.body.classList.toggle(`feature-off-${key}`, !featureEnabled(key));
+  });
+  document.querySelectorAll('[data-feature-toggle]').forEach((input) => {
+    input.checked = featureEnabled(input.dataset.featureToggle);
+  });
+  if (!featureEnabled('muslimAi') && typeof maiState !== 'undefined' && maiState.open) maiToggle(false);
+  if (!featureEnabled('tour')) {
+    if (typeof tourState !== 'undefined' && tourState.active) endTour();
+    if (elements.tourPrompt) elements.tourPrompt.hidden = true;
+  }
+  if (!featureEnabled('mic')) stopMic();
+  if (!featureEnabled('hifz') && state.hifz && state.hifz.on) setHifzOn(false);
+  if (!featureEnabled('echo') && state.echo && state.echo.on) {
+    elements.echoToggle.checked = false;
+    handleEchoToggle();
+  }
+  if (!featureEnabled('wordByWord') && state.wbw && state.wbw.on) setWbwOn(false);
+  if (!featureEnabled('tafsir') && state.tafsirOn) setTafsirOn(false);
+  if (!featureEnabled('translation') && elements.ayahList) {
+    elements.ayahList.classList.add('hide-translation');
+  } else if (elements.ayahList) {
+    elements.ayahList.classList.toggle('hide-translation', !state.translationVisible);
+  }
+  if (!featureEnabled('multiListener') && state.playbackMode === 'multi') stopAudio();
+  if (!featureEnabled('juzListener') && state.playbackMode === 'juz') stopAudio();
+  if (!featureEnabled('rangeFocus') && state.rangeFocus) exitRangeFocus();
+  updateEditRecitationVisibility();
+  if ((state.page === 'salah' && !featureEnabled('salahPage'))
+    || (state.page === 'daily' && !featureEnabled('dailyPage'))) {
+    showPage('home');
+  }
+}
+function handleFeatureToggle(input) {
+  const key = input.dataset.featureToggle;
+  if (!FEATURE_KEYS.includes(key)) return;
+  state.features[key] = input.checked;
+  persistFeatures();
+  applyFeatures();
+  if (elements.featuresStatus) {
+    const label = input.closest('.feature-toggle-row')?.querySelector('strong')?.textContent || key;
+    elements.featuresStatus.textContent = `${label} ${input.checked ? 'enabled' : 'disabled'}.`;
+  }
+}
+function resetFeatures() {
+  state.features = Object.fromEntries(FEATURE_KEYS.map((key) => [key, true]));
+  persistFeatures();
+  applyFeatures();
+  if (elements.featuresStatus) elements.featuresStatus.textContent = 'All features reset to on.';
+}
+
 /* ---------------- Edit recitation panel ----------------
    The recitation settings (reciter, ayah repeating, range repeating, range, speed, echo) live in
    a slide-in panel so the playback bar stays slim. Opening it narrows
@@ -3564,7 +3651,8 @@ function closeRecitationPanel() {
 // reader; at the top everything is displayed without it.
 function updateEditRecitationVisibility() {
   if (!elements.readerView) return;
-  const scrolled = !elements.readerView.hidden && window.scrollY > 360;
+  const scrolled = !elements.readerView.hidden
+    && (!featureEnabled('editScrollButton') || window.scrollY > 360);
   elements.readerView.classList.toggle('reader-scrolled', scrolled);
 }
 
@@ -3633,7 +3721,7 @@ function updatePlaybackUi() {
   });
 
   if (state.currentSurah && state.surahFilePlaying && hasTrack) {
-    const repeatNote = state.ayahRepeatCount > 1 ? ` · ayah repeat ${state.repeatIteration}/${state.ayahRepeatCount}` : '';
+    const repeatNote = effectiveAyahRepeatCount() > 1 ? ` · ayah repeat ${state.repeatIteration}/${effectiveAyahRepeatCount()}` : '';
     elements.audioStatus.textContent = `${isPlaying ? 'Now playing' : 'Paused'}: full surah — ${reciterName(state.reciter)}${repeatNote}`;
   } else if (hasTrack && isListenerMode()) {
     const entry = state.queue[state.queuePos];
@@ -3653,11 +3741,11 @@ function updatePlaybackUi() {
     const block = state.rangeBlock > 0 ? state.rangeBlock : 1;
     const round = Math.floor(state.queuePos / block) + 1;
     elements.audioStatus.textContent = ayahNumber
-      ? `${isPlaying ? 'Playing' : 'Paused'} range ${state.range.from}–${state.range.to} · round ${round}/${state.rangeRepeatCount} · ayah ${ayahNumber}`
+      ? `${isPlaying ? 'Playing' : 'Paused'} range ${state.range.from}–${state.range.to} · round ${round}/${effectiveRangeRepeatCount()} · ayah ${ayahNumber}`
       : '';
   } else if (state.currentSurah && state.playingIndex >= 0 && hasTrack) {
     const ayahNumber = state.ayahs[state.playingIndex]?.numberInSurah;
-    const repeatNote = state.ayahRepeatCount > 1 ? ` · ayah repeat ${state.repeatIteration}/${state.ayahRepeatCount}` : '';
+    const repeatNote = effectiveAyahRepeatCount() > 1 ? ` · ayah repeat ${state.repeatIteration}/${effectiveAyahRepeatCount()}` : '';
     elements.audioStatus.textContent = ayahNumber
       ? `${isPlaying ? 'Playing' : 'Paused'} ayah ${ayahNumber} of ${state.currentSurah.numberOfAyahs}${repeatNote}`
       : '';
@@ -3677,7 +3765,7 @@ function updatePlaybackUi() {
 function buildQueue(mode, startIndex) {
   const queue = [];
   if (isSurahFileMode()) {
-    const surahRepeatCount = mode === 'range' ? state.rangeRepeatCount : state.ayahRepeatCount;
+    const surahRepeatCount = mode === 'range' ? effectiveRangeRepeatCount() : effectiveAyahRepeatCount();
     for (let r = 0; r < surahRepeatCount; r++) queue.push(SURAH_ENTRY);
     return queue;
   }
@@ -3691,18 +3779,18 @@ function buildQueue(mode, startIndex) {
       }
     });
     state.rangeBlock = block.length;
-    for (let r = 0; r < state.rangeRepeatCount; r++) queue.push(...block);
+    for (let r = 0; r < effectiveRangeRepeatCount(); r++) queue.push(...block);
     return queue;
   }
   if (mode === 'single') {
     if (state.ayahs[startIndex] && state.ayahs[startIndex].audio) {
-      for (let r = 0; r < state.ayahRepeatCount; r++) queue.push(startIndex);
+      for (let r = 0; r < effectiveAyahRepeatCount(); r++) queue.push(startIndex);
     }
     return queue;
   }
   for (let i = startIndex; i < state.ayahs.length; i++) {
     if (!state.ayahs[i].audio) continue;
-    for (let r = 0; r < state.ayahRepeatCount; r++) queue.push(i);
+    for (let r = 0; r < effectiveAyahRepeatCount(); r++) queue.push(i);
   }
   return queue;
 }
@@ -3922,6 +4010,7 @@ function updateRangeFocusBanner() {
 // displayed (regular list even in mushaf modes, so non-range ayat are
 // truly hidden). Show all / Play all / other playback exits it.
 function enterRangeFocus() {
+  if (!featureEnabled('rangeFocus')) return;
   state.rangeFocus = true;
   updateRangeFocusBanner();
   if (state.ayahs.length) renderAyahs();
@@ -6123,6 +6212,7 @@ function tourKeydown(event) {
 }
 
 function startTour() {
+  if (!featureEnabled('tour')) return;
   hideTourPrompt();
   if (tourState.active) return;
   tourState.active = true;
@@ -6151,7 +6241,7 @@ function hideTourPrompt() {
 // Offered once, and only once the Al-Islam MD notice is out of the way —
 // the flag is stored when the prompt is shown so it never nags again.
 function maybeOfferTour() {
-  if (storageGet(TOUR_OFFER_KEY) === '1' || tourState.active) return;
+  if (!featureEnabled('tour') || storageGet(TOUR_OFFER_KEY) === '1' || tourState.active) return;
   storageSet(TOUR_OFFER_KEY, '1');
   if (tourOfferTimer) clearTimeout(tourOfferTimer);
   tourOfferTimer = setTimeout(() => {
@@ -7282,6 +7372,12 @@ function installEventListeners() {
 
   // Guided tour
   elements.tourButton.addEventListener('click', startTour);
+  document.querySelectorAll('[data-feature-toggle]').forEach((input) => {
+    input.addEventListener('change', () => handleFeatureToggle(input));
+  });
+  if (elements.resetFeaturesButton) {
+    elements.resetFeaturesButton.addEventListener('click', resetFeatures);
+  }
   elements.tourPromptStart.addEventListener('click', startTour);
   elements.tourPromptDismiss.addEventListener('click', hideTourPrompt);
   elements.tourNext.addEventListener('click', () => {
@@ -7422,7 +7518,7 @@ function initNotice() {
   let badgeHoverArmed = true;
   if (badge) {
     badge.addEventListener('mouseenter', () => {
-      if (!badgeHoverArmed || noticeOpen) return;
+      if (!featureEnabled('madeByBadge') || !badgeHoverArmed || noticeOpen) return;
       if (storageGet(NOTICE_KEY) !== '1') return;
       badgeHoverArmed = false;
       noticeOpen = true;
@@ -7772,7 +7868,7 @@ function maiDirectAnswer(text, actions) {
 
 const MAI_WEBSITE_KB = [
   { keys: ['how does this website work', 'how does the website work', 'how does this web work', 'how does the web work', 'how do i use this', 'how to use', 'what is this website', 'what can i do here', 'website work', 'web work', 'app work'],
-    text: 'Al-Quran Al Ghani is a free Quran reader and listener made by Al-Islam MD. Pick a surah on the Quran page, read Arabic with translation, tap an ayah to listen, and scroll down in the reader to reveal Edit recitation for reciter, repeating, Multi Listener, and Juz Listener.\n\nThe main pages are Home, Quran (picking a surah), Salah Timings, Quran Daily, Listen, and About. Signing in is optional — reading and listening work without an account.',
+    text: 'Al-Quran Al Ghani is a free Quran reader and listener made by Al-Islam MD. Pick a surah on the Quran page, read Arabic with translation, tap an ayah to listen, and scroll down in the reader to reveal Edit recitation for reciter, repeating, Multi Listener, and Juz Listener.\n\nThe main pages are Home, Quran (picking a surah), Salah Timings, Quran Daily, Listen, About, and Settings, where features can be turned on or off. Signing in is optional — reading and listening work without an account.',
     actions: [['Open Quran page', '#/quran'], ['Open Listen page', '#/listen']] },
   { keys: ['multi listener', 'multi listner', 'multiple surah', 'many surahs'],
     text: 'Multi Listener plays several surahs one after another in the order you choose, and you can set a Start surah and ayah and an End surah and ayah. Start trims the first surah, End trims the last; with no list, Play multi plays Start to End in Quran order — for example Starts 2:255, Ends 3:10. Set it on the Listen page or in Edit recitation, then tap Play multi and the reader auto-leads to the start ayah.',
@@ -8220,6 +8316,7 @@ async function maiSend(rawText) {
 }
 
 function maiToggle(force) {
+  if (!featureEnabled('muslimAi') && force !== false) return;
   maiState.open = typeof force === 'boolean' ? force : !maiState.open;
   maiState.els.panel.hidden = !maiState.open;
   maiState.els.launcher.setAttribute('aria-expanded', String(maiState.open));
@@ -8355,6 +8452,7 @@ function maiWelcome() {
 function init() {
   renderHijriDate();
   initMuslimAi();
+  applyFeatures();
   initNotice();
   installEventListeners();
   initAuth();

@@ -124,3 +124,5 @@ popup stays in source-backed mode automatically.
 
 
 - Juz Listener chooser (v2026.12.12.4): Listen page and Edit recitation both show synced From Juz / To Juz selects (1–30) with preview (starts/ends ayah); Play Juz auto-leads to the first ayah of the From Juz.
+
+- **Feature settings** (`#/settings`): turn Muslim AI, Tour, Made By badge, Mic, Hifz, Echo, word-by-word, tafsir, translation, Salah/Daily pages, Multi/Juz Listener, repeating, range focus, and the Edit recitation scroll button on or off; choices persist in `alquran_features`, with Reset features restoring all on.

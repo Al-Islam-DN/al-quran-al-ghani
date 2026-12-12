@@ -1843,3 +1843,29 @@ body.theme-paper .range-focus-banner { background: rgba(214,183,94,0.22); }
 .mai-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }
 .mai-actions .mai-open-btn { margin-top: 0; }
 body.theme-paper .mai-source-heading { color: var(--gold-dark); }
+
+/* Feature on/off settings */
+.feature-settings { display: grid; gap: 0.65rem; max-width: 760px; }
+.feature-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 0.95rem; border: 1px solid var(--line, rgba(212,175,55,.35)); border-radius: 14px; cursor: pointer; }
+.feature-toggle-row span { display: grid; gap: 0.15rem; }
+.feature-toggle-row small { opacity: .78; }
+.feature-toggle-row input { width: 1.35rem; height: 1.35rem; flex: 0 0 auto; accent-color: var(--emerald-700, #047857); }
+body.feature-off-muslimAi .mai-launcher, body.feature-off-muslimAi .mai-panel,
+body.feature-off-tour #tourButton, body.feature-off-tour #tourPrompt,
+body.feature-off-madeByBadge .made-by-badge { display: none !important; }
+body.feature-off-muslimAi [data-feature-group="muslimAi"] { display: none !important; }
+body.feature-off-tour [data-feature-group="tour"] { display: none !important; }
+body.feature-off-madeByBadge [data-feature-group="madeByBadge"] { display: none !important; }
+body.feature-off-mic [data-feature-group="mic"] { display: none !important; }
+body.feature-off-hifz [data-feature-group="hifz"] { display: none !important; }
+body.feature-off-echo [data-feature-group="echo"] { display: none !important; }
+body.feature-off-wordByWord [data-feature-group="wordByWord"] { display: none !important; }
+body.feature-off-tafsir [data-feature-group="tafsir"] { display: none !important; }
+body.feature-off-translation [data-feature-group="translation"] { display: none !important; }
+body.feature-off-salahPage [data-feature-group="salahPage"] { display: none !important; }
+body.feature-off-dailyPage [data-feature-group="dailyPage"] { display: none !important; }
+body.feature-off-multiListener [data-feature-group="multiListener"] { display: none !important; }
+body.feature-off-juzListener [data-feature-group="juzListener"] { display: none !important; }
+body.feature-off-repeating [data-feature-group="repeating"] { display: none !important; }
+body.feature-off-rangeFocus [data-feature-group="rangeFocus"] { display: none !important; }
+body.feature-off-editScrollButton [data-feature-group="editScrollButton"] { display: none !important; }
