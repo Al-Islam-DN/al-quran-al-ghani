@@ -26,6 +26,7 @@ const AYAH_REPEAT_KEY = 'alquran_ayah_repeat';
 const RANGE_REPEAT_KEY = 'alquran_range_repeat';
 const RANGE_KEY = 'alquran_range';
 const MULTI_LISTENER_KEY = 'alquran_multi_listener';
+const MULTI_BOUNDS_KEY = 'alquran_multi_listener_bounds';
 const JUZ_LISTENER_KEY = 'alquran_juz_listener';
 const SPEED_KEY = 'alquran_speed';
 const SCRIPT_KEY = 'alquran_script';
@@ -203,6 +204,11 @@ const elements = {
   multiAddButton: document.getElementById('multiAddButton'),
   multiSurahList: document.getElementById('multiSurahList'),
   multiListenerStatus: document.getElementById('multiListenerStatus'),
+  multiStartSurah: document.getElementById('multiStartSurah'),
+  multiStartAyah: document.getElementById('multiStartAyah'),
+  multiEndSurah: document.getElementById('multiEndSurah'),
+  multiEndAyah: document.getElementById('multiEndAyah'),
+  multiBoundsPreview: document.getElementById('multiBoundsPreview'),
   playMultiButton: document.getElementById('playMultiButton'),
   multiClearButton: document.getElementById('multiClearButton'),
   juzFromSelect: document.getElementById('juzFromSelect'),
@@ -219,6 +225,11 @@ const elements = {
   listenRepeatSummary: document.getElementById('listenRepeatSummary'),
   listenPlayMultiButton: document.getElementById('listenPlayMultiButton'),
   listenPlayJuzButton: document.getElementById('listenPlayJuzButton'),
+  listenMultiStartSurah: document.getElementById('listenMultiStartSurah'),
+  listenMultiStartAyah: document.getElementById('listenMultiStartAyah'),
+  listenMultiEndSurah: document.getElementById('listenMultiEndSurah'),
+  listenMultiEndAyah: document.getElementById('listenMultiEndAyah'),
+  listenMultiBoundsPreview: document.getElementById('listenMultiBoundsPreview'),
   listenJuzFromSelect: document.getElementById('listenJuzFromSelect'),
   listenJuzToSelect: document.getElementById('listenJuzToSelect'),
   listenOpenReaderButton: document.getElementById('listenOpenReaderButton'),
@@ -478,6 +489,23 @@ function readMultiListenerSetting() {
   return [];
 }
 
+function readMultiBoundsSetting() {
+  try {
+    const saved = JSON.parse(storageGet(MULTI_BOUNDS_KEY));
+    if (saved && [saved.startSurah, saved.startAyah, saved.endSurah, saved.endAyah]
+      .every((value) => Number.isInteger(value) && value >= 1)) {
+      const clampSurah = (value) => Math.min(114, Math.max(1, value));
+      return {
+        startSurah: clampSurah(saved.startSurah),
+        startAyah: saved.startAyah,
+        endSurah: clampSurah(saved.endSurah),
+        endAyah: saved.endAyah
+      };
+    }
+  } catch (error) { /* fall through */ }
+  return { startSurah: 1, startAyah: 1, endSurah: 1, endAyah: 7 };
+}
+
 function readJuzListenerSetting() {
   try {
     const saved = JSON.parse(storageGet(JUZ_LISTENER_KEY));
@@ -508,6 +536,7 @@ const state = {
   rangeBlock: 0,
   rangeFocus: false,
   multiSurahs: readMultiListenerSetting(),
+  multiBounds: readMultiBoundsSetting(),
   juzListener: readJuzListenerSetting(),
   listenerMeta: null,
   playbackToken: 0,
@@ -983,7 +1012,10 @@ function updateListenSummaries() {
     });
     elements.listenMultiSummary.textContent = names.length
       ? `Your Multi Listener: ${names.join(' → ')}`
-      : 'No surahs chosen yet — open the reader and add surahs in Edit recitation.';
+      : 'No surah list chosen — Play multi will play the Start to End range above. Add surahs in Edit recitation for your own order.';
+    if (elements.listenMultiBoundsPreview) {
+      elements.listenMultiBoundsPreview.textContent = multiBoundsPreview();
+    }
   }
   if (elements.listenJuzSummary) {
     elements.listenJuzSummary.textContent = juzListenerPreview();
@@ -993,8 +1025,7 @@ function updateListenSummaries() {
       `Ayah repeating ${state.ayahRepeatCount}x · Range repeating ${state.rangeRepeatCount}x (max 100x each).`;
   }
   if (elements.listenPlayMultiButton) {
-    elements.listenPlayMultiButton.disabled = !state.multiSurahs.length
-      || isSurahFileReciter(state.reciter);
+    elements.listenPlayMultiButton.disabled = isSurahFileReciter(state.reciter);
   }
   if (elements.listenPlayJuzButton) {
     elements.listenPlayJuzButton.disabled = isSurahFileReciter(state.reciter);
@@ -3948,15 +3979,167 @@ function listenerEntriesBetween(startSurah, startAyah, endSurah, endAyah, counts
   return entries;
 }
 
-function buildMultiListenerEntries(surahNumbers, counts) {
+function normalizeMultiBounds(bounds, counts, changed, listLength) {
+  const clampSurah = (value) => Math.min(114, Math.max(1, Math.round(value) || 1));
+  const clampAyah = (surah, value) => {
+    const total = countFor(counts, surah);
+    const ayah = Math.max(1, Math.round(value) || 1);
+    return total ? Math.min(total, ayah) : ayah;
+  };
+  const next = {
+    startSurah: clampSurah(bounds && bounds.startSurah),
+    startAyah: 1,
+    endSurah: clampSurah(bounds && bounds.endSurah),
+    endAyah: 1
+  };
+  next.startAyah = clampAyah(next.startSurah, bounds && bounds.startAyah);
+  next.endAyah = clampAyah(next.endSurah, bounds && bounds.endAyah);
+  // With a multi-surah list, list order defines playback order, so an
+  // End point earlier in Quran order than Start can still be valid
+  // (e.g. list 112 -> 36, Starts 112:3, Ends 36:2).
+  const endBeforeStart = !(listLength > 1) && (next.endSurah < next.startSurah
+    || (next.endSurah === next.startSurah && next.endAyah < next.startAyah));
+  if (endBeforeStart) {
+    if (changed === 'endSurah' || changed === 'endAyah') {
+      next.startSurah = next.endSurah;
+      next.startAyah = next.endAyah;
+    } else {
+      next.endSurah = next.startSurah;
+      next.endAyah = next.startAyah;
+    }
+  }
+  return next;
+}
+
+function buildMultiListenerEntries(surahNumbers, counts, bounds) {
+  const list = surahNumbers || [];
+  const normalized = normalizeMultiBounds(bounds, counts, null, list.length);
+  if (!list.length) {
+    return listenerEntriesBetween(
+      normalized.startSurah, normalized.startAyah,
+      normalized.endSurah, normalized.endAyah, counts
+    );
+  }
   const entries = [];
-  (surahNumbers || []).forEach((surahNumber, surahOrder) => {
+  list.forEach((surahNumber, surahOrder) => {
     const total = countFor(counts, surahNumber);
-    for (let ayah = 1; ayah <= total; ayah++) {
+    if (!total) return;
+    let from = 1;
+    let to = total;
+    if (surahOrder === 0 && surahNumber === normalized.startSurah) {
+      from = Math.min(normalized.startAyah, total);
+    }
+    if (surahOrder === list.length - 1 && surahNumber === normalized.endSurah) {
+      to = Math.min(normalized.endAyah, total);
+    }
+    // One selected surah with both bounds on it: start must not pass end.
+    if (list.length === 1 && from > to) to = from;
+    for (let ayah = from; ayah <= to; ayah++) {
       entries.push({ surah: surahNumber, ayah, surahOrder });
     }
   });
   return entries;
+}
+
+function multiBoundsPreview() {
+  const bounds = normalizeMultiBounds(state.multiBounds, ayahCountsBySurah(), null, state.multiSurahs.length);
+  return `Starts ${bounds.startSurah}:${bounds.startAyah} · Ends ${bounds.endSurah}:${bounds.endAyah}`;
+}
+
+function persistMultiBounds() {
+  storageSet(MULTI_BOUNDS_KEY, JSON.stringify(state.multiBounds));
+}
+
+// Start/End always describe the first/last selected surah when a list
+// exists, so changing the list re-points them (keeping a chosen ayah
+// when that endpoint surah stays the same).
+function syncMultiBoundsToList() {
+  const counts = ayahCountsBySurah();
+  if (state.multiSurahs.length) {
+    const first = state.multiSurahs[0];
+    const last = state.multiSurahs[state.multiSurahs.length - 1];
+    if (state.multiBounds.startSurah !== first) {
+      state.multiBounds.startSurah = first;
+      state.multiBounds.startAyah = 1;
+    }
+    if (state.multiBounds.endSurah !== last) {
+      state.multiBounds.endSurah = last;
+      state.multiBounds.endAyah = countFor(counts, last) || state.multiBounds.endAyah;
+    }
+  }
+  state.multiBounds = normalizeMultiBounds(state.multiBounds, counts, null, state.multiSurahs.length);
+  persistMultiBounds();
+  syncMultiBoundsControls();
+}
+
+function populateAyahOptions(select, surahNumber, selected) {
+  if (!select) return;
+  const total = countFor(ayahCountsBySurah(), surahNumber) || Math.max(1, selected || 1);
+  select.replaceChildren();
+  for (let ayah = 1; ayah <= total; ayah++) {
+    const option = document.createElement('option');
+    option.value = String(ayah);
+    option.textContent = `Ayah ${ayah}`;
+    select.append(option);
+  }
+  select.value = String(Math.min(total, Math.max(1, selected || 1)));
+}
+
+function syncMultiBoundsControls() {
+  const bounds = state.multiBounds;
+  [elements.multiStartSurah, elements.listenMultiStartSurah].forEach((el) => {
+    if (el) el.value = String(bounds.startSurah);
+  });
+  [elements.multiEndSurah, elements.listenMultiEndSurah].forEach((el) => {
+    if (el) el.value = String(bounds.endSurah);
+  });
+  [elements.multiStartAyah, elements.listenMultiStartAyah].forEach((el) => {
+    populateAyahOptions(el, bounds.startSurah, bounds.startAyah);
+  });
+  [elements.multiEndAyah, elements.listenMultiEndAyah].forEach((el) => {
+    populateAyahOptions(el, bounds.endSurah, bounds.endAyah);
+  });
+  const preview = multiBoundsPreview();
+  if (elements.multiBoundsPreview) elements.multiBoundsPreview.textContent = preview;
+  if (elements.listenMultiBoundsPreview) elements.listenMultiBoundsPreview.textContent = preview;
+}
+
+function handleMultiBoundsChange(field, source) {
+  const prefix = source === 'listen' ? 'listenMulti' : 'multi';
+  const read = (suffix) => Number(elements[`${prefix}${suffix}`]
+    && elements[`${prefix}${suffix}`].value);
+  const next = {
+    startSurah: read('StartSurah'),
+    startAyah: read('StartAyah'),
+    endSurah: read('EndSurah'),
+    endAyah: read('EndAyah')
+  };
+  if (!Object.values(next).every(Number.isFinite)) return;
+  const counts = ayahCountsBySurah();
+  if (state.multiSurahs.length && (field === 'startSurah' || field === 'endSurah')) {
+    // Choosing an endpoint surah re-points the first/last list entry.
+    if (state.multiSurahs.length === 1) {
+      const chosen = field === 'startSurah' ? next.startSurah : next.endSurah;
+      state.multiSurahs[0] = chosen;
+      next.startSurah = chosen;
+      next.endSurah = chosen;
+      if (field === 'startSurah') next.endAyah = countFor(counts, chosen) || next.endAyah;
+      else next.startAyah = 1;
+    } else if (field === 'startSurah') {
+      state.multiSurahs[0] = next.startSurah;
+      next.startAyah = 1;
+    } else {
+      state.multiSurahs[state.multiSurahs.length - 1] = next.endSurah;
+      next.endAyah = countFor(counts, next.endSurah) || next.endAyah;
+    }
+    persistMultiSurahs();
+    renderMultiSurahList();
+  }
+  state.multiBounds = normalizeMultiBounds(next, counts, field, state.multiSurahs.length);
+  persistMultiBounds();
+  syncMultiBoundsControls();
+  updateListenSummaries();
+  if (state.playbackMode === 'multi') stopAudio();
 }
 
 // Last ayah of a Juz: the ayah before the next Juz starts
@@ -4046,14 +4229,16 @@ function renderMultiSurahList() {
     remove.addEventListener('click', () => {
       state.multiSurahs.splice(index, 1);
       persistMultiSurahs();
+      syncMultiBoundsToList();
       renderMultiSurahList();
       updateListenerControls();
+      updateListenSummaries();
     });
     item.append(name, up, down, remove);
     elements.multiSurahList.append(item);
   });
   if (!state.multiSurahs.length) {
-    setMultiStatus('Add surahs above, then press Play multi.');
+    setMultiStatus('No list chosen — Play multi plays the Start to End range above, or add surahs for your own order.');
   } else {
     setMultiStatus(`${state.multiSurahs.length} surah${state.multiSurahs.length === 1 ? '' : 's'} in your Multi Listener.`);
   }
@@ -4065,11 +4250,25 @@ function moveMultiSurah(index, step) {
   const [moved] = state.multiSurahs.splice(index, 1);
   state.multiSurahs.splice(target, 0, moved);
   persistMultiSurahs();
+  syncMultiBoundsToList();
   renderMultiSurahList();
+  updateListenSummaries();
 }
 
 function populateListenerControls() {
   renderMultiSurahOptions();
+  [elements.multiStartSurah, elements.multiEndSurah,
+    elements.listenMultiStartSurah, elements.listenMultiEndSurah].forEach((select) => {
+    if (!select) return;
+    select.replaceChildren();
+    state.surahs.forEach((surah) => {
+      const option = document.createElement('option');
+      option.value = String(surah.number);
+      option.textContent = `${surah.number}. ${surah.englishName} (${surah.numberOfAyahs} ayahs)`;
+      select.append(option);
+    });
+  });
+  syncMultiBoundsToList();
   renderMultiSurahList();
   [elements.juzFromSelect, elements.juzToSelect, elements.listenJuzFromSelect, elements.listenJuzToSelect].forEach((select) => {
     if (!select) return;
@@ -4108,7 +4307,7 @@ function updateListenerControls() {
   const fullSurah = isSurahFileReciter(state.reciter);
   const note = fullSurah ? 'Full-surah reciter — Multi/Juz Listener needs per-ayah audio' : '';
   if (elements.playMultiButton) {
-    elements.playMultiButton.disabled = fullSurah || !state.multiSurahs.length;
+    elements.playMultiButton.disabled = fullSurah;
     elements.playMultiButton.title = note;
   }
   if (elements.playJuzButton) {
@@ -4129,6 +4328,7 @@ function handleMultiAdd() {
   }
   state.multiSurahs.push(surahNumber);
   persistMultiSurahs();
+  syncMultiBoundsToList();
   renderMultiSurahList();
   updateListenerControls();
   updateListenSummaries();
@@ -4158,16 +4358,19 @@ function toggleMultiPlayback() {
     togglePauseResume();
     return;
   }
-  if (!state.multiSurahs.length) {
-    setMultiStatus('Add at least one surah first.');
-    return;
-  }
-  const entries = buildMultiListenerEntries(state.multiSurahs, ayahCountsBySurah());
+  const entries = buildMultiListenerEntries(
+    state.multiSurahs, ayahCountsBySurah(), state.multiBounds
+  );
   if (!entries.length) {
     setMultiStatus('Surah list is still loading — try again in a moment.');
     return;
   }
-  startListenerPlayback('multi', entries, { totalSurahs: state.multiSurahs.length });
+  // First queue entry is the Start surah:ayah; listener playback
+  // auto-leads the reader there and starts playing.
+  startListenerPlayback('multi', entries, {
+    totalSurahs: state.multiSurahs.length,
+    bounds: { ...state.multiBounds }
+  });
 }
 
 function toggleJuzPlayback() {
@@ -5806,7 +6009,7 @@ const TOUR_STEPS = [
     view: 'reader',
     target: () => elements.playMultiButton,
     title: 'Multi Listener and Juz Listener',
-    text: 'Scroll down in the reader and the Edit recitation button appears. Multi Listener plays several surahs you choose, one after another in your order. Juz Listener plays from the start of a Juz to the end of that Juz — or to the end of another Juz. The reader follows along as it crosses surahs, and Play range shows only the From–To ayat.'
+    text: 'Scroll down in the reader and the Edit recitation button appears. Multi Listener plays several surahs you choose, one after another in your order, from your Start surah and ayah to your End surah and ayah. Juz Listener plays from the start of a Juz to the end of that Juz — or to the end of another Juz. The reader follows along as it crosses surahs, and Play range shows only the From–To ayat.'
   },
   {
     view: 'reader',
@@ -6953,13 +7156,25 @@ function installEventListeners() {
   if (elements.multiAddButton) elements.multiAddButton.addEventListener('click', handleMultiAdd);
   if (elements.multiSurahSearch) elements.multiSurahSearch.addEventListener('input', renderMultiSurahOptions);
   if (elements.playMultiButton) elements.playMultiButton.addEventListener('click', toggleMultiPlayback);
+  [['multiStartSurah', 'startSurah'], ['multiStartAyah', 'startAyah'],
+    ['multiEndSurah', 'endSurah'], ['multiEndAyah', 'endAyah']].forEach(([key, field]) => {
+    if (elements[key]) elements[key].addEventListener('change', () => handleMultiBoundsChange(field));
+  });
+  [['listenMultiStartSurah', 'startSurah'], ['listenMultiStartAyah', 'startAyah'],
+    ['listenMultiEndSurah', 'endSurah'], ['listenMultiEndAyah', 'endAyah']].forEach(([key, field]) => {
+    if (elements[key]) {
+      elements[key].addEventListener('change', () => handleMultiBoundsChange(field, 'listen'));
+    }
+  });
   if (elements.multiClearButton) {
     elements.multiClearButton.addEventListener('click', () => {
       state.multiSurahs = [];
       persistMultiSurahs();
       if (state.playbackMode === 'multi') stopAudio();
+      syncMultiBoundsToList();
       renderMultiSurahList();
       updateListenerControls();
+      updateListenSummaries();
     });
   }
   if (elements.juzFromSelect) elements.juzFromSelect.addEventListener('change', () => handleJuzListenerChange('from'));
@@ -7560,7 +7775,7 @@ const MAI_WEBSITE_KB = [
     text: 'Al-Quran Al Ghani is a free Quran reader and listener made by Al-Islam MD. Pick a surah on the Quran page, read Arabic with translation, tap an ayah to listen, and scroll down in the reader to reveal Edit recitation for reciter, repeating, Multi Listener, and Juz Listener.\n\nThe main pages are Home, Quran (picking a surah), Salah Timings, Quran Daily, Listen, and About. Signing in is optional — reading and listening work without an account.',
     actions: [['Open Quran page', '#/quran'], ['Open Listen page', '#/listen']] },
   { keys: ['multi listener', 'multi listner', 'multiple surah', 'many surahs'],
-    text: 'Multi Listener plays several surahs one after another in the order you choose. Open a surah, scroll down, tap Edit recitation, search and add surahs to the list, reorder them with the arrows, then tap Play multi. Each surah plays once; Ayah repeating does not multiply the whole list.',
+    text: 'Multi Listener plays several surahs one after another in the order you choose, and you can set a Start surah and ayah and an End surah and ayah. Start trims the first surah, End trims the last; with no list, Play multi plays Start to End in Quran order — for example Starts 2:255, Ends 3:10. Set it on the Listen page or in Edit recitation, then tap Play multi and the reader auto-leads to the start ayah.',
     actions: [['Open Listen page', '#/listen']] },
   { keys: ['juz listener', 'juz listner', 'play a juz', 'listen to juz'],
     text: 'Juz Listener plays from the first ayah of a Juz to the last ayah of that Juz — or to the end of another Juz if you choose a later To Juz. Open Edit recitation in the reader, choose From Juz and To Juz, then tap Play Juz. The reader follows along when playback crosses into another surah.',
