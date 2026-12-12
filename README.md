@@ -90,12 +90,17 @@ To point the site at a different Supabase project instead:
 If either constant is emptied, the account panel simply explains that accounts are being set up, and the rest of the site works as normal.
 ## Muslim AI popup
 
-A floating **Muslim AI** assistant (bottom-left) answers with cited sources:
-Quran verses, tafsir, word-by-word meanings, hadith, surah information, the
-99 Names of Allah, and the verse of the day. It works immediately with no
-key in **source-backed mode** via the ConnectorBay Quran REST API
-(`https://quran.connectorbay.com/v1/tools/<tool>`), rendering the returned
-Quran/Hadith/tafsir text with references — reference only, never fatwa.
+A floating **Muslim AI** assistant (bottom-left) answers questions directly
+first — including how this website works, its pages, Multi Listener, Juz
+Listener, and Ayah/Range repeating — then shows cited sources only when
+relevant. Verse requests still show the ayah card; Islamic topic questions
+get a short grounded answer followed by Quran/Hadith source cards. Unknown
+questions get an honest “I don’t know yet” instead of a random ayah dump.
+It works immediately with no key via built-in website/general knowledge
+plus the ConnectorBay Quran REST API
+(`https://quran.connectorbay.com/v1/tools/<tool>`) for Quran verses, tafsir,
+word-by-word meanings, hadith, surah information, the 99 Names of Allah,
+and the verse of the day — reference only, never fatwa.
 
 Optionally, general conversational questions can be answered by **Akhi.ai**
 (adab-first Muslim AI, model `akhi-chat`) through the Vercel serverless

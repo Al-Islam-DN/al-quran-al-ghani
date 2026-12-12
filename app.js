@@ -7285,12 +7285,12 @@ function populateSelects() {
 const MAI_CONNECTOR_BASE = 'https://quran.connectorbay.com/v1/tools';
 const MAI_CHAT_KEY = 'alquran_muslim_ai_chat';
 const MAI_SUGGESTIONS = [
+  'How does this website work?',
+  'What is Multi Listener?',
   'Show 9:118',
-  'Tafsir of Ayat al-Kursi',
-  'Verses about patience',
+  'What does Islam say about patience?',
   'Hadith about intentions',
-  'Verse of the day',
-  'Names of Allah'
+  'How do I repeat a range?'
 ];
 const maiState = {
   open: false,
@@ -7352,8 +7352,8 @@ function maiSetStatus(text) {
 }
 
 function maiModeStatus() {
-  if (maiState.configured === true) maiSetStatus('Akhi Muslim AI · cited sources for verses & hadith');
-  else if (maiState.configured === false) maiSetStatus('Source-backed mode · Quran & Hadith with references');
+  if (maiState.configured === true) maiSetStatus('Akhi Muslim AI · direct answers with cited sources');
+  else if (maiState.configured === false) maiSetStatus('Answers questions · cited Quran & Hadith sources');
   else maiSetStatus('Checking assistant…');
 }
 
@@ -7453,7 +7453,7 @@ function maiVerseCard(data) {
 
 function maiSearchQuranCard(data, heading) {
   const frag = document.createDocumentFragment();
-  frag.appendChild(maiEl('p', 'mai-text', heading || `Verses mentioning “${data.query}” (${data.total} found, showing ${(data.verses || []).length}):`));
+  if (heading !== '') frag.appendChild(maiEl('p', 'mai-text', heading || `Verses mentioning “${data.query}” (${data.total} found, showing ${(data.verses || []).length}):`));
   (data.verses || []).slice(0, 5).forEach((verse) => {
     const card = maiCard(`${verse.ref} · ${verse.surah || ''}`);
     maiCapText(card, verse.text, 500);
@@ -7467,7 +7467,7 @@ function maiSearchQuranCard(data, heading) {
 function maiHadithCard(data, heading) {
   const frag = document.createDocumentFragment();
   const hadiths = (data.hadiths || []).slice(0, 3);
-  frag.appendChild(maiEl('p', 'mai-text', heading || `Hadith mentioning “${data.query}” (showing ${hadiths.length}):`));
+  if (heading !== '') frag.appendChild(maiEl('p', 'mai-text', heading || `Hadith mentioning “${data.query}” (showing ${hadiths.length}):`));
   hadiths.forEach((hadith) => {
     const card = maiCard(`${hadith.collection} ${hadith.number}`);
     maiCapText(card, hadith.text, 650);
@@ -7489,6 +7489,227 @@ function maiHadithCard(data, heading) {
 
 function maiScholarNote() {
   return maiEl('p', 'mai-note', 'This is source-backed reference, not a fatwa. For rulings, please consult a qualified scholar.');
+}
+
+
+/* ---------- conversational answer layer ----------
+   Direct answer first. Source cards are supporting evidence, not a
+   substitute for answering. Verse-lookup requests still get the card. */
+
+function maiAnswerText(text) {
+  const frag = document.createDocumentFragment();
+  String(text || '').split(/\n{2,}/).forEach((block) => {
+    const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
+    if (!lines.length) return;
+    if (lines.every((line) => /^[-•]\s+/.test(line))) {
+      const list = maiEl('ul', 'mai-list');
+      lines.forEach((line) => list.appendChild(maiEl('li', '', line.replace(/^[-•]\s+/, ''))));
+      frag.appendChild(list);
+    } else {
+      frag.appendChild(maiEl('p', 'mai-text mai-answer', lines.join(' ')));
+    }
+  });
+  return frag;
+}
+
+function maiActionButton(label, query) {
+  const btn = maiEl('button', 'mai-open-btn', label);
+  btn.type = 'button';
+  btn.addEventListener('click', () => maiSend(query));
+  return btn;
+}
+
+function maiPageButton(label, hash) {
+  const btn = maiEl('button', 'mai-open-btn', label);
+  btn.type = 'button';
+  btn.addEventListener('click', () => {
+    if (window.innerWidth < 640) maiToggle(false);
+    window.location.hash = hash;
+  });
+  return btn;
+}
+
+function maiDirectAnswer(text, actions) {
+  const frag = maiAnswerText(text);
+  if (actions && actions.length) {
+    const row = maiEl('div', 'mai-actions');
+    actions.forEach((action) => row.appendChild(action));
+    frag.appendChild(row);
+  }
+  return { node: frag, text };
+}
+
+const MAI_WEBSITE_KB = [
+  { keys: ['how does this website work', 'how does the website work', 'how does this web work', 'how does the web work', 'how do i use this', 'how to use', 'what is this website', 'what can i do here', 'website work', 'web work', 'app work'],
+    text: 'Al-Quran Al Ghani is a free Quran reader and listener made by Al-Islam MD. Pick a surah on the Quran page, read Arabic with translation, tap an ayah to listen, and scroll down in the reader to reveal Edit recitation for reciter, repeating, Multi Listener, and Juz Listener.\n\nThe main pages are Home, Quran (picking a surah), Salah Timings, Quran Daily, Listen, and About. Signing in is optional — reading and listening work without an account.',
+    actions: [['Open Quran page', '#/quran'], ['Open Listen page', '#/listen']] },
+  { keys: ['multi listener', 'multi listner', 'multiple surah', 'many surahs'],
+    text: 'Multi Listener plays several surahs one after another in the order you choose. Open a surah, scroll down, tap Edit recitation, search and add surahs to the list, reorder them with the arrows, then tap Play multi. Each surah plays once; Ayah repeating does not multiply the whole list.',
+    actions: [['Open Listen page', '#/listen']] },
+  { keys: ['juz listener', 'juz listner', 'play a juz', 'listen to juz'],
+    text: 'Juz Listener plays from the first ayah of a Juz to the last ayah of that Juz — or to the end of another Juz if you choose a later To Juz. Open Edit recitation in the reader, choose From Juz and To Juz, then tap Play Juz. The reader follows along when playback crosses into another surah.',
+    actions: [['Open Listen page', '#/listen']] },
+  { keys: ['range repeating', 'repeat a range', 'repeat range', 'play range'],
+    text: 'Range repeating repeats a whole From–To passage. In Edit recitation, choose From ayah and To ayah, set Range repeating (1x to 100x), then tap Play range. While it plays, only those ayat are shown; tap Show all ayat to see the full surah again.',
+    actions: [['Open Quran page', '#/quran']] },
+  { keys: ['ayah repeating', 'ayat repeating', 'repeat an ayah', 'repeat ayah', 'repeating'],
+    text: 'There are two separate repeating controls, both with a maximum of 100x. Ayah repeating repeats each ayah in single-ayah play and Play all. Range repeating repeats a whole From–To passage with Play range. Find both in Edit recitation after scrolling down in an opened surah.',
+    actions: [['Open Quran page', '#/quran']] },
+  { keys: ['edit recitation', 'where is edit', 'scroll'],
+    text: 'Open any surah first, then scroll down. The Edit recitation button appears only after you scroll, so the top of the surah stays clean. It contains the reciter, Ayah repeating, Range repeating, Multi Listener, Juz Listener, speed, Echo, sleep timer, and loop.',
+    actions: [['Open Quran page', '#/quran']] },
+  { keys: ['range focus', 'only shows', 'show all ayat', 'hide ayat', 'all ayat'],
+    text: 'When a range is playing, the reader focuses on only the From–To ayat so you can memorize that passage. Tap Show all ayat to bring back the whole surah. Play all also restores every ayah.',
+    actions: [] },
+  { keys: ['salah timings', 'prayer times', 'salah page', 'next prayer'],
+    text: 'The Salah Timings page shows today’s prayer times, the next prayer countdown, and settings for location and calculation method. Open it from the top menu.',
+    actions: [['Open Salah Timings', '#/salah']] },
+  { keys: ['quran daily', 'daily page', 'ayah of the day page'],
+    text: 'Quran Daily brings together the Ayah of the Day, a daily recitation suggestion, Continue Reading, and your bookmarks. You can also make a share image from the daily ayah.',
+    actions: [['Open Quran Daily', '#/daily']] },
+  { keys: ['quran picking', 'pick a surah', 'choose a surah', 'surah list', 'find a surah'],
+    text: 'Use the Quran page to pick a surah. You can search by name or number, browse all 114 surahs, jump by Juz, or type a reference such as 9:118 or Taubah 118 in the reader jump box.',
+    actions: [['Open Quran page', '#/quran']] },
+  { keys: ['about page', 'who made', 'made by', 'al-islam md', 'contact', 'company'],
+    text: 'Al-Quran Al Ghani was made by Al-Islam MD, a Muslim-led web development company led by Dawud Ehtasham. The About page explains the web/app and the company. The Made By Al-Islam MD badge at the bottom-right expands on hover and links to al-islam-md.netlify.app.',
+    actions: [['Open About page', '#/about']] },
+  { keys: ['mic mode', 'microphone', 'recite and check', 'mistakes'],
+    text: 'Mic mode listens while you recite and follows the ayat, highlighting missed or wrong words. It works best in Chrome with microphone permission, in a quiet room. Your voice is processed in the browser. Start it from the reader controls, or tap an ayah or word to begin from there.',
+    actions: [['Open Quran page', '#/quran']] },
+  { keys: ['hifz mode', 'memorize', 'memorise', 'hide words'],
+    text: 'Hifz mode helps memorization by showing first letters, blurring words, or hiding them. Tap a word or ayah to reveal it. Combine it with Ayah repeating or Range repeating, up to 100x, for practice.',
+    actions: [['Open Quran page', '#/quran']] },
+  { keys: ['mushaf', '15 line', '15-line', 'uthmani', 'indo-pak', 'indopak', 'page layout'],
+    text: 'The mushaf picker offers Regular view, Uthmani 15-line pages, and Indo-Pak 15-line pages. You can change it in the reader toolbar and jump to a mushaf page in the 15-line modes.',
+    actions: [['Open Quran page', '#/quran']] },
+  { keys: ['bookmark', 'saved ayah', 'save ayah'],
+    text: 'Tap the bookmark button on an ayah to save it, add a note, and find it later on Quran Daily. Signed-in bookmarks can sync; signed-out bookmarks stay on this device. You can also export your bookmarks.',
+    actions: [['Open Quran Daily', '#/daily']] },
+  { keys: ['sign in', 'sign up', 'account', 'login', 'premium'],
+    text: 'Accounts are optional — Al-Quran Al Ghani works fully without signing in. An account mainly helps bookmarks sync across devices. Premium is marked coming soon; nothing important is locked behind an account.',
+    actions: [] },
+  { keys: ['reciter', 'yasser', 'dosari', 'alafasy', 'voice'],
+    text: 'There are 13 reciters, including Mishary Rashid Alafasy and Sheikh Yasser Al-Dosari. Change the reciter in Edit recitation after scrolling down in an opened surah; your choice is remembered.',
+    actions: [['Open Quran page', '#/quran']] },
+  { keys: ['echo', 'speed', 'sleep timer', 'loop'],
+    text: 'Edit recitation also has playback speed, Echo for a masjid-like sound, a sleep timer, and Loop surah. Scroll down in an opened surah to reveal the Edit recitation button.',
+    actions: [] },
+  { keys: ['translation', 'tafsir', 'word by word', 'meaning of words'],
+    text: 'The reader can show translations, tafsir, and word-by-word meanings under the Arabic. Use the reader toggles to turn each one on or off, and hover or tap a word to see its meaning and pronunciation.',
+    actions: [['Open Quran page', '#/quran']] },
+  { keys: ['offline', 'install', 'download audio', 'app'],
+    text: 'Al-Quran Al Ghani is an installable web app. Previously read surahs can open offline, and you can download a surah’s audio from the reader for offline listening.',
+    actions: [] },
+  { keys: ['tour', 'guide', 'help me start'],
+    text: 'Use the Tour button to replay the guided tour. It walks through the pages, reader, repeating controls, Multi Listener, Juz Listener, Mic mode, and Hifz mode.',
+    actions: [] },
+  { keys: ['pages', 'menu', 'sections'],
+    text: 'The specific pages are Home, Quran for picking a surah, Salah Timings, Quran Daily, Listen for Multi/Juz Listener, and About for Al-Islam MD and this web/app. Use the top menu, or the Menu button on mobile.',
+    actions: [['Open Home', '#/home'], ['Open About', '#/about']] }
+];
+
+function maiWebsiteAnswer(query) {
+  const lower = ` ${query.toLowerCase()} `;
+  let best = null;
+  let bestScore = 0;
+  MAI_WEBSITE_KB.forEach((entry) => {
+    let score = 0;
+    entry.keys.forEach((key) => { if (lower.includes(key)) score += key.length; });
+    if (score > bestScore) { bestScore = score; best = entry; }
+  });
+  if (!best || bestScore < 4) return null;
+  return maiDirectAnswer(best.text, (best.actions || []).map(([label, hash]) => maiPageButton(label, hash)));
+}
+
+const MAI_GENERAL_KB = [
+  { keys: ['how does the internet work', 'what is the internet', 'how internet works'],
+    text: 'The internet is a network of connected computers. When you open a website, your browser asks a server for files such as HTML, CSS, and JavaScript, then displays them as a page. Links and addresses help browsers find the right server.' },
+  { keys: ['what is ai', 'how does ai work', 'artificial intelligence'],
+    text: 'AI means software that can recognize patterns and generate or predict things, such as answers, images, or recommendations. It is trained on examples, but it can still make mistakes, so important answers should be checked against reliable sources.' },
+  { keys: ['who are you', 'your name'],
+    text: 'I’m the Al Ghani Muslim AI assistant inside Al-Quran Al Ghani. I answer questions directly, help you use this website, and bring cited Quran and Hadith sources when they are relevant.' },
+  { keys: ['what is islam', 'tell me about islam'],
+    text: 'Islam is the religion of submitting to Allah, the one God, and following the guidance brought by Prophet Muhammad ﷺ. Its core practices include prayer, charity, fasting Ramadan, and Hajj for those able. Ask me about any one of them and I can explain it with sources.' },
+  { keys: ['five pillars', '5 pillars'],
+    text: 'The five pillars of Islam are:\n\n- Shahadah — declaring there is no god but Allah and Muhammad is His Messenger\n- Salah — the five daily prayers\n- Zakat — obligatory charity for those who qualify\n- Sawm — fasting during Ramadan\n- Hajj — pilgrimage to Makkah once in a lifetime for those able' },
+  { keys: ['what is the quran', 'what is quran'],
+    text: 'The Quran is Allah’s revelation to Prophet Muhammad ﷺ, recited in Arabic and preserved in 114 surahs. Muslims read it for guidance, worship, memorization, and reflection. On this site you can read it with translation, tafsir, and word-by-word meanings.' },
+  { keys: ['who is prophet muhammad', 'who was prophet muhammad', 'who is muhammad'],
+    text: 'Prophet Muhammad ﷺ is the final Messenger of Allah in Islam. Muslims follow his example, called the Sunnah, alongside the Quran. He taught worship of Allah alone, mercy, honesty, prayer, and care for people.' },
+  { keys: ['why do muslims fast', 'why fast ramadan', 'purpose of fasting'],
+    text: 'Muslims fast Ramadan to obey Allah and grow in taqwa — awareness of Allah and self-control. Fasting also teaches patience, gratitude, and sympathy for people who are hungry. The Quran gives this purpose in 2:183.' },
+  { keys: ['what is ramadan'],
+    text: 'Ramadan is the ninth month of the Islamic calendar. Muslims fast from dawn to sunset, pray more at night, read Quran, and give charity. It ends with Eid al-Fitr.' },
+  { keys: ['what is zakat'],
+    text: 'Zakat is obligatory charity on qualifying wealth, given to eligible people such as the poor and needy. It purifies wealth and supports the community. Exact calculations depend on the type and amount of wealth, so a qualified scholar or trusted zakat calculator should be used for personal cases.' },
+  { keys: ['what is hajj'],
+    text: 'Hajj is the pilgrimage to Makkah during Dhul-Hijjah. It is required once in a lifetime for a Muslim who is physically and financially able. Its rites include Tawaf around the Kaaba and standing at Arafat.' },
+  { keys: ['what is wudu', 'how to make wudu'],
+    text: 'Wudu is the washing done before prayer: washing the hands, mouth, nose, face, arms, wiping the head and ears, and washing the feet, with intention and in order according to the Sunnah. For personal fiqh details, follow a qualified teacher.' },
+  { keys: ['what is salah', 'why do muslims pray'],
+    text: 'Salah is the formal prayer Muslims perform five times a day: Fajr, Dhuhr, Asr, Maghrib, and Isha. It connects a Muslim to Allah through recitation, bowing, and prostration, and reminds them of Allah throughout the day.' }
+];
+
+function maiGeneralAnswer(query) {
+  const lower = query.toLowerCase();
+  const entry = MAI_GENERAL_KB.find((item) => item.keys.some((key) => lower.includes(key)));
+  if (entry) return maiDirectAnswer(entry.text);
+  if (/what (day|date) is (it|today)|today'?s date/.test(lower)) {
+    const today = new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    return maiDirectAnswer(`Today is ${today}.`);
+  }
+  if (/what time is it|current time/.test(lower)) {
+    const now = new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    return maiDirectAnswer(`It is ${now} on this device.`);
+  }
+  const math = lower.replace(/^(what is|calculate|solve)\s+/, '').replace(/[?=]/g, '').trim();
+  if (/^[\d\s.+\-*/()]+$/.test(math) && /\d\s*[-+*/]\s*\d/.test(math)) {
+    try {
+      const value = Function(`"use strict"; return (${math})`)();
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        return maiDirectAnswer(`${math} = ${Math.round(value * 1e10) / 1e10}`);
+      }
+    } catch (error) { /* fall through to honest unknown */ }
+  }
+  return null;
+}
+
+const MAI_TOPIC_ANSWERS = {
+  patience: 'In Islam, patience (sabr) means staying obedient to Allah, avoiding sin, and accepting hardship without despair. The Quran repeatedly connects patience with Allah’s help and reward; the sources below show that directly.',
+  mercy: 'Mercy is central in Islam: Allah is Ar-Rahman, the Most Merciful, and believers are taught to show mercy to people and creation. The sources below ground that in Quran and Hadith.',
+  charity: 'Charity in Islam includes obligatory Zakat and voluntary sadaqah. Giving sincerely helps people, purifies wealth, and is rewarded by Allah; even a smile or removing harm can count as charity in the Sunnah.',
+  parents: 'Islam gives parents a very high status: worship Allah alone, then show excellence and kindness to parents, speak gently, and care for them especially in old age.',
+  forgiveness: 'Islam teaches seeking Allah’s forgiveness often and forgiving people where possible. Allah loves repentance, and the Quran links pardoning others with hoping for Allah’s pardon.',
+  gratitude: 'Gratitude (shukr) means recognizing Allah’s blessings, thanking Him, and using blessings in obedience. The Quran promises increase for gratitude.',
+  honesty: 'Honesty is a core Muslim character trait: truthfulness in speech, promises, buying, selling, and testimony. The Prophet ﷺ was known as Al-Amin, the trustworthy.',
+  kindness: 'Kindness in Islam is worship when done for Allah: gentle speech, helping people, caring for family and neighbors, and mercy to animals all carry reward.',
+  anger: 'Islam teaches controlling anger rather than being controlled by it: pause, seek refuge in Allah, change position, make wudu, and speak only what is good or stay silent.',
+  knowledge: 'Seeking beneficial knowledge is highly praised in Islam, especially knowledge that leads to worship and good character. The first revealed word was “Read” (Iqra).',
+  dua: 'Dua is calling upon Allah directly with humility and hope. Muslims make dua in prayer and throughout the day, asking for guidance, forgiveness, provision, and goodness in this life and the next.',
+  intentions: 'Actions in Islam are judged by intentions. A good intention can turn an ordinary act into worship, while showing off can spoil a deed; that is why the famous hadith on intentions is so important.',
+  prayer: 'Salah is the daily connection with Allah: five prayers with Quran recitation, bowing, and prostration. It guards against heedlessness and reminds a Muslim of Allah all day.',
+  fasting: 'Fasting teaches taqwa, patience, gratitude, and self-control. Ramadan fasting is obligatory for qualifying Muslims, with concessions for illness, travel, and other valid excuses.'
+};
+
+function maiTopicAnswer(topic) {
+  const key = Object.keys(MAI_TOPIC_ANSWERS).find((name) => topic.includes(name));
+  return key ? MAI_TOPIC_ANSWERS[key] : null;
+}
+
+function maiIsIslamicQuestion(query, topic) {
+  return /islam|muslim|quran|qur'?an|allah|prophet|hadith|sunnah|salah|prayer|ramadan|fast|zakat|hajj|umrah|masjid|mosque|halal|haram|dua|dhikr|jannah|hell|angel|iman|taqwa|sabr/.test(query.toLowerCase())
+    || Boolean(maiTopicAnswer(topic || ''));
+}
+
+function maiUnknownAnswer(query) {
+  const topic = maiKeywords(query);
+  const actions = [];
+  if (topic) actions.push(maiActionButton(`Search Quran & Hadith for “${topic}”`, `Verses about ${topic}`));
+  actions.push(maiActionButton('How does this website work?', 'How does this website work?'));
+  return maiDirectAnswer(
+    'I don’t have a reliable built-in answer for that yet, so I won’t guess or dump a random ayah. Try asking in a simpler way, ask about this website, or search the Quran and Hadith sources for a topic word.',
+    actions
+  );
 }
 
 /* ------------------------- intent routing ------------------------- */
@@ -7519,11 +7740,17 @@ async function maiAnswer(query) {
 
   if (/^(assalamu|as-salamu|salam|hello|hi|hey)\b/.test(lower) || /^(help|what can you do)/.test(lower)) {
     const frag = document.createDocumentFragment();
-    frag.appendChild(maiEl('p', 'mai-text', 'Wa alaikum assalam! I can fetch cited Quran verses, tafsir, word-by-word meanings, hadith, surah information, the 99 Names of Allah, and the verse of the day.'));
-    frag.appendChild(maiEl('p', 'mai-text', 'Try: “Show 9:118”, “Tafsir of Ayat al-Kursi”, “Verses about patience”, or “Hadith about intentions”.'));
+    frag.appendChild(maiAnswerText('Wa alaikum assalam! Ask me a question and I’ll answer directly first. I can explain how this website works, answer Islamic questions with cited Quran and Hadith sources, and fetch a verse, tafsir, word-by-word meaning, or hadith when you ask for one.'));
+    frag.appendChild(maiEl('p', 'mai-text', 'Try: “How does this website work?”, “What is Multi Listener?”, “Show 9:118”, or “What does Islam say about patience?”'));
     frag.appendChild(maiScholarNote());
-    return { node: frag, text: 'Assalamu alaikum! Ask me for a verse, tafsir, hadith, or a topic like patience.' };
+    return { node: frag, text: 'Wa alaikum assalam! Ask me a question, how this website works, or for a verse with its source.' };
   }
+
+  const websiteAnswer = maiWebsiteAnswer(q);
+  if (websiteAnswer) return websiteAnswer;
+
+  const generalAnswer = maiGeneralAnswer(q);
+  if (generalAnswer && !/verses? about|hadith about|tafsir of|show\s+\d/.test(lower)) return generalAnswer;
 
   if (/names of allah|99 names|asma/.test(lower)) {
     const data = await maiConnector('names_of_allah', {});
@@ -7616,6 +7843,9 @@ async function maiAnswer(query) {
     const topic = maiKeywords(q) || 'intentions';
     const data = await maiConnector('search_hadith', { query: topic, limit: 3 });
     const frag = document.createDocumentFragment();
+    const topicText = maiTopicAnswer(topic);
+    if (topicText) frag.appendChild(maiAnswerText(topicText));
+    frag.appendChild(maiEl('p', 'mai-source-heading', 'Source:'));
     frag.appendChild(maiHadithCard(data));
     frag.appendChild(maiScholarNote());
     return { node: frag, text: `Hadith about ${topic}` };
@@ -7623,61 +7853,89 @@ async function maiAnswer(query) {
 
   if (/(verses?|ayat|ayahs?)\s+about|quran.*about|search.*quran/.test(lower)) {
     const topic = maiKeywords(q) || q;
-    const data = await maiConnector('search_quran', { query: topic, limit: 5 });
+    const data = await maiConnector('search_quran', { query: topic, limit: 3 });
     const frag = document.createDocumentFragment();
+    const topicText = maiTopicAnswer(topic);
+    frag.appendChild(maiAnswerText(topicText || `Here are Quran verses about ${topic}, with references:`));
+    frag.appendChild(maiEl('p', 'mai-source-heading', 'Sources:'));
     frag.appendChild(maiSearchQuranCard(data));
     frag.appendChild(maiScholarNote());
-    return { node: frag, text: `Verses about ${topic}` };
+    return { node: frag, text: topicText || `Verses about ${topic}` };
+  }
+
+  if (ref && /^(show|read|open|verse|ayah|ayat|quran)?\s*[\d\s:.\-–—a-z']+\??$/i.test(q)) {
+    const data = await maiConnector('verse', { ref: refString });
+    const frag = maiAnswerText(`Here is Quran ${refString}:`);
+    frag.appendChild(maiVerseCard(data));
+    return { node: frag, text: `Quran ${refString}` };
   }
 
   if (ref) {
-    const data = await maiConnector('verse', { ref: refString });
-    return { node: maiVerseCard(data), text: `Quran ${refString}` };
+    const [verseData, tafsirData] = await Promise.allSettled([
+      maiConnector('verse', { ref: refString }),
+      maiConnector('tafsir', { ref: `${ref.surah}:${ref.ayah}`, max_chars: 1800 })
+    ]);
+    const frag = maiAnswerText(`Here is Quran ${refString} with its tafsir source, so the answer is grounded in the text:`);
+    if (verseData.status === 'fulfilled') frag.appendChild(maiVerseCard(verseData.value));
+    if (tafsirData.status === 'fulfilled') {
+      const card = maiCard(`Tafsir of ${tafsirData.value.ref}`);
+      maiCapText(card, tafsirData.value.text, 900);
+      card.appendChild(maiEl('div', 'mai-cite', `Source: ${tafsirData.value.tafsir}`));
+      frag.appendChild(card);
+    }
+    frag.appendChild(maiScholarNote());
+    return { node: frag, text: `Quran ${refString} with tafsir` };
   }
 
-  // General question: Akhi conversational AI if configured, else
-  // source-backed search of Quran + Hadith (no invented synthesis).
+  // Conversational questions: Akhi is primary when configured.
   if (maiState.configured === true) {
     try {
       const reply = await maiAskAkhi(q);
-      const frag = document.createDocumentFragment();
-      maiCapText(frag, reply, 2500);
+      const frag = maiAnswerText(reply);
       frag.appendChild(maiEl('p', 'mai-note', 'Answered by Akhi Muslim AI. For rulings (fatwa), consult a qualified scholar.'));
       return { node: frag, text: reply };
     } catch (error) {
       if (error && error.code === 'unconfigured') maiState.configured = false;
       maiModeStatus();
-      // fall through to source mode
+      // fall through to built-in / source-backed answers
     }
   }
 
   const topic = maiKeywords(q);
-  if (!topic) {
-    return {
-      node: maiEl('p', 'mai-text', 'Try asking for a verse (“9:118”), a topic (“verses about mercy”), a hadith (“hadith about intentions”), or tafsir (“tafsir of 2:255”).'),
-      text: 'Try a verse, topic, hadith, or tafsir request.'
-    };
-  }
+  const fiqh = /halal|haram|allowed|permissible|forbidden|ruling|fatwa|must i|can i|is it ok|is it okay/.test(lower);
+  if (!maiIsIslamicQuestion(q, topic) && !fiqh) return maiUnknownAnswer(q);
+  if (!topic) return maiUnknownAnswer(q);
+
   const [quran, hadith] = await Promise.allSettled([
-    maiConnector('search_quran', { query: topic, limit: 3 }),
-    maiConnector('search_hadith', { query: topic, limit: 3 })
+    maiConnector('search_quran', { query: topic, limit: 2 }),
+    maiConnector('search_hadith', { query: topic, limit: 2 })
   ]);
   const frag = document.createDocumentFragment();
-  frag.appendChild(maiEl('p', 'mai-text', `Here is what the sources say about “${topic}”:`));
+  const topicText = maiTopicAnswer(topic);
+  if (fiqh) {
+    frag.appendChild(maiAnswerText(`Short answer: I can show you the relevant sources about ${topic}, but I should not give a fatwa or a final ruling. Rulings can depend on details and scholarly views, so please confirm with a qualified scholar.`));
+  } else if (topicText) {
+    frag.appendChild(maiAnswerText(topicText));
+  } else {
+    frag.appendChild(maiAnswerText(`Short answer: here are the closest Quran and Hadith sources about ${topic}. Read them together rather than taking one line alone.`));
+  }
   let found = false;
   if (quran.status === 'fulfilled' && (quran.value.verses || []).length) {
-    frag.appendChild(maiSearchQuranCard(quran.value, 'From the Quran:'));
+    frag.appendChild(maiEl('p', 'mai-source-heading', 'From the Quran:'));
+    frag.appendChild(maiSearchQuranCard(quran.value, ''));
     found = true;
   }
   if (hadith.status === 'fulfilled' && (hadith.value.hadiths || []).length) {
-    frag.appendChild(maiHadithCard(hadith.value, 'From the Hadith:'));
+    frag.appendChild(maiEl('p', 'mai-source-heading', 'From the Hadith:'));
+    frag.appendChild(maiHadithCard(hadith.value, ''));
     found = true;
   }
-  if (!found) frag.appendChild(maiEl('p', 'mai-text', 'I could not find matching sources for that. Try a simpler topic word, like “patience”, “mercy”, or “parents”.'));
+  if (!found) {
+    return maiDirectAnswer(`I could not find matching Quran or Hadith sources for “${topic}”, so I won’t invent an answer. Try a simpler topic word, like “patience”, “mercy”, or “parents”.`);
+  }
   frag.appendChild(maiScholarNote());
-  return { node: frag, text: `Sources about ${topic}` };
+  return { node: frag, text: `${topicText || `Sources about ${topic}`}` };
 }
-
 async function maiAskAkhi(query) {
   const context = {};
   if (state.currentSurah) {
@@ -7708,7 +7966,7 @@ async function maiSend(rawText) {
   maiState.busy = true;
   maiState.els.send.disabled = true;
   maiAddMessage('user', text, text);
-  const typing = maiAddMessage('assistant', maiEl('span', 'mai-typing', 'Searching the sources…'), null);
+  const typing = maiAddMessage('assistant', maiEl('span', 'mai-typing', 'Thinking…'), null);
   try {
     await maiCheckConfigured();
     const answer = await maiAnswer(text);
@@ -7770,7 +8028,7 @@ function initMuslimAi() {
   const header = maiEl('div', 'mai-header');
   const titleWrap = maiEl('div', 'mai-title-wrap');
   titleWrap.appendChild(maiEl('div', 'mai-title', '☪ Al Ghani Muslim AI'));
-  const status = maiEl('div', 'mai-status', 'Source-backed mode · Quran & Hadith with references');
+  const status = maiEl('div', 'mai-status', 'Answers questions · cited Quran & Hadith sources');
   titleWrap.appendChild(status);
   header.appendChild(titleWrap);
   const clearBtn = maiEl('button', 'mai-icon-btn', '🗑');
@@ -7804,7 +8062,7 @@ function initMuslimAi() {
   const form = maiEl('form', 'mai-form');
   const input = maiEl('input', 'mai-input');
   input.type = 'text';
-  input.placeholder = 'Ask about a verse, hadith, or topic…';
+  input.placeholder = 'Ask a question…';
   input.setAttribute('aria-label', 'Ask Muslim AI');
   input.maxLength = 500;
   input.autocomplete = 'off';
@@ -7819,7 +8077,7 @@ function initMuslimAi() {
     maiSend(value);
   });
 
-  const footer = maiEl('div', 'mai-footer', 'Sources: ConnectorBay Quran API (Quran, Hadith, tafsir) · Optional AI: Akhi.ai · Reference only, not fatwa');
+  const footer = maiEl('div', 'mai-footer', 'Direct answers first · Sources: ConnectorBay Quran API · Optional AI: Akhi.ai · Reference only, not fatwa');
 
   panel.appendChild(header);
   panel.appendChild(chips);
@@ -7857,8 +8115,8 @@ function initMuslimAi() {
 
 function maiWelcome() {
   const frag = document.createDocumentFragment();
-  frag.appendChild(maiEl('p', 'mai-text', 'Assalamu alaikum! I’m your Muslim AI assistant. Ask me for a verse, tafsir, hadith, or a topic — every answer comes with its source.'));
-  frag.appendChild(maiEl('p', 'mai-text', 'Try “Show 9:118” or tap a suggestion above.'));
+  frag.appendChild(maiAnswerText('Assalamu alaikum! Ask me a question and I’ll answer directly first — how this website works, Islamic questions with cited sources, or a verse like 9:118.'));
+  frag.appendChild(maiEl('p', 'mai-text', 'Try a suggestion above, or type your own question.'));
   maiAddMessage('assistant', frag, null);
 }
 

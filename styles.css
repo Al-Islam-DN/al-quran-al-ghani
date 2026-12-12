@@ -1834,3 +1834,12 @@ body.theme-paper .top-nav-links a.active { color: #7c5f0e; }
 }
 .range-focus-banner[hidden] { display: none; }
 body.theme-paper .range-focus-banner { background: rgba(214,183,94,0.22); }
+
+/* Muslim AI conversational answers: direct answer first, sources after */
+.mai-answer { font-size: 0.96rem; line-height: 1.55; }
+.mai-list { margin: 0 0 0.55rem; padding-left: 1.15rem; }
+.mai-list li { margin: 0.18rem 0; }
+.mai-source-heading { margin: 0.65rem 0 0.2rem; color: var(--gold-bright); font-weight: 900; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.mai-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }
+.mai-actions .mai-open-btn { margin-top: 0; }
+body.theme-paper .mai-source-heading { color: var(--gold-dark); }
