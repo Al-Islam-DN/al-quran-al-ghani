@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Manrope:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2026.12.12.6">
+  <link rel="stylesheet" href="styles.css?v=2026.12.12.7">
 </head>
 <body>
   <header class="site-header">
@@ -29,6 +29,9 @@
         <button id="accountButton" class="button button-quiet account-button" type="button" aria-haspopup="true" aria-expanded="false">Sign in</button>
         <div id="accountMenu" class="account-menu" hidden>
           <p id="accountMenuEmail" class="account-menu-email"></p>
+          <p id="accountMenuVerifyStatus" class="account-verify-status" role="status" aria-live="polite"></p>
+          <button id="accountMenuVerifyButton" class="account-menu-item account-verify-button" type="button">Send verification email</button>
+          <p id="accountMenuVerifyNote" class="account-verify-note">Verification email comes from Supabase Auth (noreply@mail.app.supabase.io). Check inbox/spam.</p>
           <button id="accountDetailsButton" class="account-menu-item" type="button">Account</button>
           <button class="account-menu-item account-menu-premium" type="button" disabled aria-disabled="true">Premium — coming soon</button>
           <button id="signOutButton" class="account-menu-item" type="button">Sign out</button>
@@ -626,6 +629,10 @@
           </span>
         </label>
         <button id="forgotPasswordLink" class="auth-forgot" type="button">Forgot password?</button>
+        <div id="signInVerifyBox" class="sign-in-verify-box">
+          <button id="signInVerifyButton" class="button button-quiet" type="button">Send verification email</button>
+          <p>Verification email comes from Supabase Auth (noreply@mail.app.supabase.io). Check inbox/spam.</p>
+        </div>
         <p id="passwordHint" class="password-hint" hidden></p>
         <p id="authMessage" class="auth-message" role="status" aria-live="polite" hidden></p>
         <button id="authSubmit" class="button button-gold auth-submit" type="submit">Sign in</button>
@@ -687,12 +694,19 @@
           <li>If you don't see it, check your spam or junk folder.</li>
           <li>Come back here and sign in.</li>
         </ol>
-        <button id="resendButton" class="button button-quiet" type="button">Resend confirmation email</button>
+        <p>Verification email comes from Supabase Auth (noreply@mail.app.supabase.io). Check inbox/spam.</p>
+        <button id="resendButton" class="button button-quiet" type="button">Send verification email</button>
       </div>
 
       <div id="accountDetails" class="account-details" hidden>
         <p class="account-detail-row"><span class="account-detail-label">Email</span><span id="accountDetailEmail"></span></p>
         <p class="account-detail-row"><span class="account-detail-label">Member since</span><span id="accountDetailSince"></span></p>
+        <p class="account-detail-row"><span class="account-detail-label">Email status</span><span id="accountDetailVerifyStatus"></span></p>
+        <div id="accountDetailVerifyBox" class="account-detail-verify-box">
+          <button id="accountDetailVerifyButton" class="button button-quiet" type="button">Send verification email</button>
+          <p>Verification email comes from Supabase Auth (noreply@mail.app.supabase.io). Check inbox/spam.</p>
+          <p id="accountDetailVerifyMessage" class="auth-message" role="status" aria-live="polite" hidden></p>
+        </div>
         <p class="account-premium-note">Premium subscriptions are coming soon.</p>
         <button id="detailsSignOut" class="button button-quiet" type="button">Sign out</button>
       </div>
@@ -732,6 +746,6 @@
 
   <noscript><p class="noscript-message">This Quran reader needs JavaScript enabled to load the surahs.</p></noscript>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=2026.12.12.6"></script>
+  <script src="app.js?v=2026.12.12.7"></script>
 </body>
 </html>

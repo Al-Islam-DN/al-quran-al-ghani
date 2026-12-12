@@ -857,6 +857,12 @@ body.script-indopak .bismillah { line-height: 2.4; }
 
 .account-menu-item:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); }
 .account-menu-premium { color: var(--muted-2); cursor: not-allowed; }
+.account-verify-status { margin: 0.2rem 0.55rem 0.45rem; color: var(--gold-bright); font-size: 0.86rem; font-weight: 800; line-height: 1.45; overflow-wrap: anywhere; }
+.account-verify-status.is-verified { color: #7ee2ae; }
+.account-verify-status.error { color: var(--danger); }
+.account-verify-button { color: var(--gold-bright); }
+.account-verify-note { margin: 0.15rem 0.55rem 0.55rem; color: var(--muted); font-size: 0.8rem; font-weight: 600; line-height: 1.5; }
+.account-menu-item:disabled { opacity: 0.55; cursor: wait; }
 
 /* --- Account modal --- */
 
@@ -972,6 +978,10 @@ body.script-indopak .bismillah { line-height: 2.4; }
   cursor: pointer;
 }
 .auth-forgot:hover { color: var(--gold); }
+.sign-in-verify-box, .account-detail-verify-box { margin: 0 0 0.9rem; padding: 0.85rem; border: 1px solid var(--line-soft); border-radius: 14px; background: rgba(255, 255, 255, 0.035); }
+.sign-in-verify-box[hidden], .account-detail-verify-box[hidden] { display: none; }
+.sign-in-verify-box .button, .account-detail-verify-box .button { width: 100%; }
+.sign-in-verify-box p, .account-detail-verify-box p { margin: 0.65rem 0 0; color: var(--muted); font-size: 0.88rem; font-weight: 600; line-height: 1.55; }
 
 .auth-alt-view h3 { margin: 0 0 0.5rem; color: var(--gold-bright); font-size: 1.05rem; }
 .auth-alt-view p { margin: 0 0 0.9rem; color: #d9e1d2; line-height: 1.6; overflow-wrap: anywhere; }

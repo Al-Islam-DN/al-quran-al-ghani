@@ -327,6 +327,9 @@ const elements = {
   accountButton: document.getElementById('accountButton'),
   accountMenu: document.getElementById('accountMenu'),
   accountMenuEmail: document.getElementById('accountMenuEmail'),
+  accountMenuVerifyStatus: document.getElementById('accountMenuVerifyStatus'),
+  accountMenuVerifyButton: document.getElementById('accountMenuVerifyButton'),
+  accountMenuVerifyNote: document.getElementById('accountMenuVerifyNote'),
   accountDetailsButton: document.getElementById('accountDetailsButton'),
   signOutButton: document.getElementById('signOutButton'),
   accountOverlay: document.getElementById('accountOverlay'),
@@ -346,6 +349,8 @@ const elements = {
   verifyAlert: document.getElementById('verifyAlert'),
   verifyEmail: document.getElementById('verifyEmail'),
   resendButton: document.getElementById('resendButton'),
+  signInVerifyBox: document.getElementById('signInVerifyBox'),
+  signInVerifyButton: document.getElementById('signInVerifyButton'),
   forgotPasswordLink: document.getElementById('forgotPasswordLink'),
   resetView: document.getElementById('resetView'),
   resetForm: document.getElementById('resetForm'),
@@ -368,6 +373,10 @@ const elements = {
   accountDetails: document.getElementById('accountDetails'),
   accountDetailEmail: document.getElementById('accountDetailEmail'),
   accountDetailSince: document.getElementById('accountDetailSince'),
+  accountDetailVerifyStatus: document.getElementById('accountDetailVerifyStatus'),
+  accountDetailVerifyBox: document.getElementById('accountDetailVerifyBox'),
+  accountDetailVerifyButton: document.getElementById('accountDetailVerifyButton'),
+  accountDetailVerifyMessage: document.getElementById('accountDetailVerifyMessage'),
   detailsSignOut: document.getElementById('detailsSignOut'),
   backButtons: [
     document.getElementById('backButton'),
@@ -6332,6 +6341,28 @@ function readAuthErrorFromUrl() {
   }
 }
 
+function isEmailVerified(user = authState.user) {
+  return Boolean(user && (user.email_confirmed_at || user.confirmed_at));
+}
+
+function verificationButtons() {
+  return [elements.resendButton, elements.signInVerifyButton, elements.accountMenuVerifyButton, elements.accountDetailVerifyButton].filter(Boolean);
+}
+
+function renderVerificationUi() {
+  const user = authState.user;
+  const verified = isEmailVerified(user);
+  if (elements.accountMenuVerifyStatus) {
+    elements.accountMenuVerifyStatus.textContent = user ? (verified ? '✓ Email verified' : 'Email not verified yet') : '';
+    elements.accountMenuVerifyStatus.classList.toggle('is-verified', verified);
+  }
+  if (elements.accountMenuVerifyButton) elements.accountMenuVerifyButton.hidden = !user || verified;
+  if (elements.accountMenuVerifyNote) elements.accountMenuVerifyNote.hidden = !user || verified;
+  if (elements.accountDetailVerifyStatus) elements.accountDetailVerifyStatus.textContent = verified ? '✓ Email verified' : 'Not verified yet';
+  if (elements.accountDetailVerifyBox) elements.accountDetailVerifyBox.hidden = !user || verified;
+  updateResendButton();
+}
+
 function renderAuthUi() {
   const user = authState.user;
   if (user) {
@@ -6341,6 +6372,7 @@ function renderAuthUi() {
     elements.accountButton.textContent = 'Sign in';
     closeAccountMenu();
   }
+  renderVerificationUi();
 }
 
 function closeAccountMenu() {
@@ -6376,6 +6408,7 @@ function showAuthForm(mode) {
   elements.resetConfirm.hidden = true;
   elements.recoveryView.hidden = true;
   elements.forgotPasswordLink.hidden = mode !== 'signin';
+  if (elements.signInVerifyBox) elements.signInVerifyBox.hidden = mode !== 'signin';
   setAuthMessage('');
   elements.authTabSignIn.classList.toggle('is-active', mode === 'signin');
   elements.authTabSignUp.classList.toggle('is-active', mode === 'signup');
@@ -6403,6 +6436,7 @@ function showAccountDetails() {
   elements.accountDetails.hidden = false;
   elements.accountDetailEmail.textContent = user.email || '';
   elements.accountDetailSince.textContent = formatMemberSince(user);
+  renderVerificationUi();
 }
 
 function formatMemberSince(user) {
@@ -6446,13 +6480,15 @@ function showVerifyAlert(email) {
 }
 
 function updateResendButton() {
-  if (authState.resendSeconds > 0) {
-    elements.resendButton.disabled = true;
-    elements.resendButton.textContent = `Resend confirmation email (${authState.resendSeconds}s)`;
-  } else {
-    elements.resendButton.disabled = false;
-    elements.resendButton.textContent = 'Resend confirmation email';
-  }
+  verificationButtons().forEach((button) => {
+    if (authState.resendSeconds > 0) {
+      button.disabled = true;
+      button.textContent = `Send verification email (${authState.resendSeconds}s)`;
+    } else {
+      button.disabled = false;
+      button.textContent = 'Send verification email';
+    }
+  });
 }
 
 function startResendCooldown() {
@@ -6470,19 +6506,40 @@ function startResendCooldown() {
   }, 1000);
 }
 
-async function handleResend() {
-  if (!authState.client || !authState.pendingEmail || authState.resendSeconds > 0) return;
-  elements.resendButton.disabled = true;
+function setVerificationMessage(message, options = {}) {
+  setAuthMessage(message, options);
+  if (elements.accountDetailVerifyMessage) {
+    elements.accountDetailVerifyMessage.textContent = message || '';
+    elements.accountDetailVerifyMessage.classList.toggle('error', Boolean(options.error));
+    elements.accountDetailVerifyMessage.hidden = !message;
+  }
+  if (authState.user && elements.accountMenuVerifyStatus && message) {
+    elements.accountMenuVerifyStatus.textContent = message;
+    elements.accountMenuVerifyStatus.classList.toggle('error', Boolean(options.error));
+  }
+}
+
+async function handleResend(emailOverride = '') {
+  if (!authState.client || authState.resendSeconds > 0) return;
+  const email = String(emailOverride || (authState.user && authState.user.email) || elements.authEmail.value || authState.pendingEmail || storageGet(AUTH_EMAIL_KEY) || '').trim();
+  if (!email) {
+    setVerificationMessage('Enter your email first, then tap Send verification email.', { error: true });
+    elements.authEmail.focus();
+    return;
+  }
+  authState.pendingEmail = email;
+  storageSet(AUTH_EMAIL_KEY, email);
+  verificationButtons().forEach((button) => { button.disabled = true; });
   try {
     const { error } = await authState.client.auth.resend({
       type: 'signup',
-      email: authState.pendingEmail,
+      email,
       options: { emailRedirectTo: authRedirectUrl() }
     });
     if (error) throw error;
-    setAuthMessage(`Another confirmation email is on its way to ${authState.pendingEmail}.`);
+    setVerificationMessage(`Verification email sent to ${email}. It comes from Supabase Auth (noreply@mail.app.supabase.io) — check inbox/spam.`);
   } catch (error) {
-    setAuthMessage(friendlyAuthError(error), { error: true });
+    setVerificationMessage(friendlyAuthError(error), { error: true });
   }
   startResendCooldown();
 }
@@ -7424,7 +7481,10 @@ function installEventListeners() {
     elements.authPasswordToggle.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
   });
   elements.authPassword.addEventListener('input', updatePasswordHint);
-  elements.resendButton.addEventListener('click', handleResend);
+  elements.resendButton.addEventListener('click', () => handleResend());
+  elements.signInVerifyButton.addEventListener('click', () => handleResend(elements.authEmail.value.trim()));
+  elements.accountMenuVerifyButton.addEventListener('click', () => handleResend());
+  elements.accountDetailVerifyButton.addEventListener('click', () => handleResend());
   document.addEventListener('click', (event) => {
     if (!elements.accountMenu.hidden && event.target instanceof Element && !event.target.closest('.account-area')) {
       closeAccountMenu();
