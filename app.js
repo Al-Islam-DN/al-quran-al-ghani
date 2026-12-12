@@ -21,7 +21,9 @@ const LAST_READ_KEY = 'alquran_last_read';
 const FONT_SCALE_KEY = 'alquran_arabic_font_scale';
 const TRANSLATION_KEY = 'alquran_translation_visible';
 const RECITER_KEY = 'alquran_reciter';
-const REPEAT_KEY = 'alquran_repeat';
+const REPEAT_KEY = 'alquran_repeat'; // legacy shared setting, migrated below
+const AYAH_REPEAT_KEY = 'alquran_ayah_repeat';
+const RANGE_REPEAT_KEY = 'alquran_range_repeat';
 const RANGE_KEY = 'alquran_range';
 const SPEED_KEY = 'alquran_speed';
 const SCRIPT_KEY = 'alquran_script';
@@ -186,7 +188,8 @@ const elements = {
   recitationPanel: document.getElementById('recitationPanel'),
   recitationClose: document.getElementById('recitationClose'),
   reciterSelect: document.getElementById('reciterSelect'),
-  repeatSelect: document.getElementById('repeatSelect'),
+  ayahRepeatSelect: document.getElementById('ayahRepeatSelect'),
+  rangeRepeatSelect: document.getElementById('rangeRepeatSelect'),
   rangeFrom: document.getElementById('rangeFrom'),
   rangeTo: document.getElementById('rangeTo'),
   playRangeButton: document.getElementById('playRangeButton'),
@@ -342,8 +345,11 @@ function readReciterSetting() {
   return RECITERS.some((reciter) => reciter.id === saved) ? saved : FALLBACK_RECITER;
 }
 
-function readRepeatSetting() {
-  const value = Number(storageGet(REPEAT_KEY));
+function readRepeatSetting(key) {
+  // Independent ayah/range settings; each falls back to the old shared
+  // Repeat value once, so an existing 100x choice carries into both.
+  const saved = storageGet(key);
+  const value = Number(saved === null ? storageGet(REPEAT_KEY) : saved);
   return REPEAT_OPTIONS.includes(value) ? value : 1;
 }
 
@@ -453,7 +459,8 @@ const state = {
   translationVisible: readBooleanSetting(TRANSLATION_KEY, true),
   translationEdition: readTranslationSetting(),
   reciter: readReciterSetting(),
-  repeatCount: readRepeatSetting(),
+  ayahRepeatCount: readRepeatSetting(AYAH_REPEAT_KEY),
+  rangeRepeatCount: readRepeatSetting(RANGE_REPEAT_KEY),
   speed: readSpeedSetting(),
   loopSurah: readBooleanSetting(LOOP_KEY, false),
   sleepChoice: SLEEP_OPTIONS.includes(storageGet(SLEEP_KEY)) ? storageGet(SLEEP_KEY) : 'off',
@@ -3286,7 +3293,7 @@ function updateReciterUi() {
 }
 
 /* ---------------- Edit recitation panel ----------------
-   The recitation settings (reciter, repeat, range, speed, echo) live in
+   The recitation settings (reciter, ayah repeating, range repeating, range, speed, echo) live in
    a slide-in panel so the playback bar stays slim. Opening it narrows
    the reader via a class on the reader view; it never touches the
    audio elements, so playback continues uninterrupted. The open state
@@ -3378,18 +3385,18 @@ function updatePlaybackUi() {
   });
 
   if (state.currentSurah && state.surahFilePlaying && hasTrack) {
-    const repeatNote = state.repeatCount > 1 ? ` · repeat ${state.repeatIteration}/${state.repeatCount}` : '';
+    const repeatNote = state.ayahRepeatCount > 1 ? ` · ayah repeat ${state.repeatIteration}/${state.ayahRepeatCount}` : '';
     elements.audioStatus.textContent = `${isPlaying ? 'Now playing' : 'Paused'}: full surah — ${reciterName(state.reciter)}${repeatNote}`;
   } else if (state.currentSurah && state.playingIndex >= 0 && hasTrack && state.playbackMode === 'range') {
     const ayahNumber = state.ayahs[state.playingIndex]?.numberInSurah;
     const block = state.rangeBlock > 0 ? state.rangeBlock : 1;
     const round = Math.floor(state.queuePos / block) + 1;
     elements.audioStatus.textContent = ayahNumber
-      ? `${isPlaying ? 'Playing' : 'Paused'} range ${state.range.from}–${state.range.to} · round ${round}/${state.repeatCount} · ayah ${ayahNumber}`
+      ? `${isPlaying ? 'Playing' : 'Paused'} range ${state.range.from}–${state.range.to} · round ${round}/${state.rangeRepeatCount} · ayah ${ayahNumber}`
       : '';
   } else if (state.currentSurah && state.playingIndex >= 0 && hasTrack) {
     const ayahNumber = state.ayahs[state.playingIndex]?.numberInSurah;
-    const repeatNote = state.repeatCount > 1 ? ` · repeat ${state.repeatIteration}/${state.repeatCount}` : '';
+    const repeatNote = state.ayahRepeatCount > 1 ? ` · ayah repeat ${state.repeatIteration}/${state.ayahRepeatCount}` : '';
     elements.audioStatus.textContent = ayahNumber
       ? `${isPlaying ? 'Playing' : 'Paused'} ayah ${ayahNumber} of ${state.currentSurah.numberOfAyahs}${repeatNote}`
       : '';
@@ -3401,17 +3408,16 @@ function updatePlaybackUi() {
   updateReadingProgress();
 }
 
-// Build the playback queue: for "all", every ayah (with audio) from
-// startIndex onward, each repeated state.repeatCount times; for "single",
-// just the one ayah repeated state.repeatCount times; for "range", the
-// ayahs From..To as one block, with the WHOLE BLOCK repeated
-// state.repeatCount times (so From==To is exactly the per-ayah repeat).
-// For a full-surah reciter the queue is the whole-surah file (SURAH_ENTRY)
-// repeated state.repeatCount times, in all modes.
+// Build the playback queue with INDEPENDENT repeat settings: Ayah
+// repeating (state.ayahRepeatCount, max 100) repeats each ayah in
+// "single" and "all"; Range repeating (state.rangeRepeatCount, max 100)
+// repeats the whole From..To block in "range". For a full-surah reciter
+// the queue is the whole-surah file repeated by the mode's own count.
 function buildQueue(mode, startIndex) {
   const queue = [];
   if (isSurahFileMode()) {
-    for (let r = 0; r < state.repeatCount; r++) queue.push(SURAH_ENTRY);
+    const surahRepeatCount = mode === 'range' ? state.rangeRepeatCount : state.ayahRepeatCount;
+    for (let r = 0; r < surahRepeatCount; r++) queue.push(SURAH_ENTRY);
     return queue;
   }
   if (mode === 'range') {
@@ -3424,18 +3430,18 @@ function buildQueue(mode, startIndex) {
       }
     });
     state.rangeBlock = block.length;
-    for (let r = 0; r < state.repeatCount; r++) queue.push(...block);
+    for (let r = 0; r < state.rangeRepeatCount; r++) queue.push(...block);
     return queue;
   }
   if (mode === 'single') {
     if (state.ayahs[startIndex] && state.ayahs[startIndex].audio) {
-      for (let r = 0; r < state.repeatCount; r++) queue.push(startIndex);
+      for (let r = 0; r < state.ayahRepeatCount; r++) queue.push(startIndex);
     }
     return queue;
   }
   for (let i = startIndex; i < state.ayahs.length; i++) {
     if (!state.ayahs[i].audio) continue;
-    for (let r = 0; r < state.repeatCount; r++) queue.push(i);
+    for (let r = 0; r < state.ayahRepeatCount; r++) queue.push(i);
   }
   return queue;
 }
@@ -3654,6 +3660,7 @@ function updateRangeControls() {
   const disabled = isSurahFileMode() || !state.ayahs.length;
   elements.rangeFrom.disabled = disabled;
   elements.rangeTo.disabled = disabled;
+  if (elements.rangeRepeatSelect) elements.rangeRepeatSelect.disabled = disabled;
   elements.playRangeButton.disabled = disabled;
   elements.playRangeButton.title = isSurahFileMode()
     ? 'Full-surah reciter — range repeat is not available'
@@ -4012,32 +4019,41 @@ function handleReciterChange() {
   }
 }
 
-function handleRepeatChange() {
-  const value = Number(elements.repeatSelect.value);
+function handleAyahRepeatChange() {
+  const value = Number(elements.ayahRepeatSelect.value);
   if (!REPEAT_OPTIONS.includes(value)) return;
-  state.repeatCount = value;
-  storageSet(REPEAT_KEY, String(value));
+  state.ayahRepeatCount = value;
+  storageSet(AYAH_REPEAT_KEY, String(value));
 
-  // If something is playing, rebuild the remaining queue with the new count
-  // (the currently playing track itself is not interrupted).
-  if (state.queuePos >= 0 && state.playingIndex >= 0 && state.playbackMode) {
-    if (state.playbackMode === 'range') {
-      // The range block itself does not change with the repeat count, so
-      // the same queue position still points at the playing ayah — just
-      // clamp it if the new queue is shorter (fewer rounds left).
-      state.queue = buildQueue('range', 0);
-      state.queuePos = Math.min(state.queuePos, Math.max(state.queue.length - 1, 0));
-    } else {
-      const mode = state.playbackMode;
-      const currentIndex = state.playingIndex;
-      const iteration = state.repeatIteration;
-      state.queue = buildQueue(mode, currentIndex);
-      state.queuePos = Math.min(Math.max(iteration - 1, 0), Math.max(state.queue.length - 1, 0));
-    }
+  // Rebuild only single/Play-all queues; a playing range keeps its own
+  // Range repeating count and queue untouched. The current track and
+  // Pause/Resume state are not interrupted.
+  if (state.queuePos >= 0 && state.playingIndex >= 0
+    && state.playbackMode && state.playbackMode !== 'range') {
+    const mode = state.playbackMode;
+    const currentIndex = state.playingIndex;
+    const iteration = state.repeatIteration;
+    state.queue = buildQueue(mode, currentIndex);
+    state.queuePos = Math.min(Math.max(iteration - 1, 0), Math.max(state.queue.length - 1, 0));
   }
   updatePlaybackUi();
 }
 
+function handleRangeRepeatChange() {
+  const value = Number(elements.rangeRepeatSelect.value);
+  if (!REPEAT_OPTIONS.includes(value)) return;
+  state.rangeRepeatCount = value;
+  storageSet(RANGE_REPEAT_KEY, String(value));
+
+  // Rebuild only a playing/paused range queue; single/Play-all keep
+  // their own Ayah repeating count. Same queue position still points
+  // at the playing ayah, clamped if fewer rounds remain.
+  if (state.queuePos >= 0 && state.playingIndex >= 0 && state.playbackMode === 'range') {
+    state.queue = buildQueue('range', 0);
+    state.queuePos = Math.min(state.queuePos, Math.max(state.queue.length - 1, 0));
+  }
+  updatePlaybackUi();
+}
 function handleSpeedChange() {
   const value = Number(elements.speedSelect.value);
   if (!SPEED_OPTIONS.includes(value)) return;
@@ -5167,9 +5183,9 @@ const TOUR_STEPS = [
   },
   {
     view: 'reader',
-    target: () => elements.repeatSelect,
-    title: 'Repeat for memorization',
-    text: 'In the Edit recitation panel, set any ayah to repeat up to 100 times — or choose a From–To range of ayahs and repeat the whole passage with Play range. Perfect for memorizing little by little.'
+    target: () => elements.ayahRepeatSelect,
+    title: 'Ayah repeating and Range repeating',
+    text: 'In the Edit recitation panel, Ayah repeating repeats each ayah up to 100 times in single-ayah play and Play all. Range repeating separately repeats a whole From–To passage up to 100 times with Play range. Perfect for memorizing little by little.'
   },
   {
     view: 'reader',
@@ -6275,7 +6291,8 @@ function installEventListeners() {
   elements.playRangeButton.addEventListener('click', toggleRangePlayback);
   elements.stopAudioButton.addEventListener('click', stopAudio);
   elements.reciterSelect.addEventListener('change', handleReciterChange);
-  elements.repeatSelect.addEventListener('change', handleRepeatChange);
+  elements.ayahRepeatSelect.addEventListener('change', handleAyahRepeatChange);
+  elements.rangeRepeatSelect.addEventListener('change', handleRangeRepeatChange);
   elements.rangeFrom.addEventListener('change', () => handleRangeChange('from'));
   elements.rangeTo.addEventListener('change', () => handleRangeChange('to'));
   elements.speedSelect.addEventListener('change', handleSpeedChange);
@@ -6572,7 +6589,8 @@ function populateSelects() {
   });
   elements.translationSelect.value = state.translationEdition;
 
-  elements.repeatSelect.value = String(state.repeatCount);
+  elements.ayahRepeatSelect.value = String(state.ayahRepeatCount);
+  elements.rangeRepeatSelect.value = String(state.rangeRepeatCount);
   elements.speedSelect.value = String(state.speed);
   if (elements.loopToggle) elements.loopToggle.checked = state.loopSurah;
   if (elements.sleepSelect) elements.sleepSelect.value = state.sleepChoice;

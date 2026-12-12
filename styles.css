@@ -570,6 +570,7 @@ main {
 .recitation-panel .range-controls { row-gap: 0.6rem; }
 .recitation-panel .echo-controls { flex-wrap: wrap; }
 .recitation-panel .echo-note { flex-basis: 100%; }
+.recitation-panel .control-help { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 0.82rem; line-height: 1.35; }
 
 @media (max-width: 900px) {
   .reader-view.recitation-open { padding-right: 0; padding-top: min(58dvh, 32rem); }

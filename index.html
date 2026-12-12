@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Manrope:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2026.12.10.6">
+  <link rel="stylesheet" href="styles.css?v=2026.12.12.1">
 </head>
 <body>
   <header class="site-header">
@@ -238,8 +238,8 @@
             <select id="reciterSelect" class="select-control"></select>
           </div>
           <div class="control-group">
-            <label class="control-label" for="repeatSelect">Repeat</label>
-            <select id="repeatSelect" class="select-control">
+            <label class="control-label" for="ayahRepeatSelect">Ayah repeating</label>
+            <select id="ayahRepeatSelect" class="select-control" aria-describedby="ayahRepeatHelp">
               <option value="1">1x</option>
               <option value="3">3x</option>
               <option value="5">5x</option>
@@ -248,6 +248,20 @@
               <option value="50">50x</option>
               <option value="100">100x</option>
             </select>
+            <p id="ayahRepeatHelp" class="control-help">Repeats each ayah in single-ayah play and Play all. Max 100x.</p>
+          </div>
+          <div class="control-group">
+            <label class="control-label" for="rangeRepeatSelect">Range repeating</label>
+            <select id="rangeRepeatSelect" class="select-control" aria-describedby="rangeRepeatHelp">
+              <option value="1">1x</option>
+              <option value="3">3x</option>
+              <option value="5">5x</option>
+              <option value="10">10x</option>
+              <option value="25">25x</option>
+              <option value="50">50x</option>
+              <option value="100">100x</option>
+            </select>
+            <p id="rangeRepeatHelp" class="control-help">Repeats the whole From–To passage with Play range. Max 100x.</p>
           </div>
           <div class="control-group range-controls">
             <label class="control-label" for="rangeFrom">From ayah</label>
@@ -553,6 +567,6 @@
 
   <noscript><p class="noscript-message">This Quran reader needs JavaScript enabled to load the surahs.</p></noscript>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=2026.12.10.6"></script>
+  <script src="app.js?v=2026.12.12.1"></script>
 </body>
 </html>
