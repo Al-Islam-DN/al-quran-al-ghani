@@ -122,3 +122,5 @@ popup stays in source-backed mode automatically.
 
 # JAK For Checking Al-Islam MD's Quran Website!
 
+
+- Juz Listener chooser (v2026.12.12.4): Listen page and Edit recitation both show synced From Juz / To Juz selects (1–30) with preview (starts/ends ayah); Play Juz auto-leads to the first ayah of the From Juz.

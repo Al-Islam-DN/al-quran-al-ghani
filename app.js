@@ -219,6 +219,8 @@ const elements = {
   listenRepeatSummary: document.getElementById('listenRepeatSummary'),
   listenPlayMultiButton: document.getElementById('listenPlayMultiButton'),
   listenPlayJuzButton: document.getElementById('listenPlayJuzButton'),
+  listenJuzFromSelect: document.getElementById('listenJuzFromSelect'),
+  listenJuzToSelect: document.getElementById('listenJuzToSelect'),
   listenOpenReaderButton: document.getElementById('listenOpenReaderButton'),
   speedSelect: document.getElementById('speedSelect'),
   loopToggle: document.getElementById('loopToggle'),
@@ -957,6 +959,22 @@ function updateDailySuggestion() {
     : suggestion.note;
 }
 
+function juzListenerPreview() {
+  const { from, to } = state.juzListener;
+  const start = JUZ_STARTS[from - 1];
+  const end = juzEndAyah(to, ayahCountsBySurah());
+  const endText = end[1] ? `${end[0]}:${end[1]}` : '…';
+  return `Juz ${from} to Juz ${to} · starts ${start[0]}:${start[1]} · ends ${endText}`;
+}
+
+function syncJuzListenerSelects() {
+  [elements.juzFromSelect, elements.listenJuzFromSelect].forEach((el) => { if (el) el.value = String(state.juzListener.from); });
+  [elements.juzToSelect, elements.listenJuzToSelect].forEach((el) => { if (el) el.value = String(state.juzListener.to); });
+  if (elements.juzListenerStatus && !isSurahFileReciter(state.reciter)) {
+    elements.juzListenerStatus.textContent = juzListenerPreview();
+  }
+}
+
 function updateListenSummaries() {
   if (elements.listenMultiSummary) {
     const names = state.multiSurahs.map((n) => {
@@ -968,8 +986,7 @@ function updateListenSummaries() {
       : 'No surahs chosen yet — open the reader and add surahs in Edit recitation.';
   }
   if (elements.listenJuzSummary) {
-    elements.listenJuzSummary.textContent =
-      `Your Juz Listener: Juz ${state.juzListener.from} to Juz ${state.juzListener.to}.`;
+    elements.listenJuzSummary.textContent = juzListenerPreview();
   }
   if (elements.listenRepeatSummary) {
     elements.listenRepeatSummary.textContent =
@@ -4054,7 +4071,7 @@ function moveMultiSurah(index, step) {
 function populateListenerControls() {
   renderMultiSurahOptions();
   renderMultiSurahList();
-  [elements.juzFromSelect, elements.juzToSelect].forEach((select) => {
+  [elements.juzFromSelect, elements.juzToSelect, elements.listenJuzFromSelect, elements.listenJuzToSelect].forEach((select) => {
     if (!select) return;
     select.replaceChildren();
     JUZ_STARTS.forEach((start, index) => {
@@ -4078,8 +4095,7 @@ function populateListenerControls() {
     });
     elements.quranJuzSelect.value = '';
   }
-  if (elements.juzFromSelect) elements.juzFromSelect.value = String(state.juzListener.from);
-  if (elements.juzToSelect) elements.juzToSelect.value = String(state.juzListener.to);
+  syncJuzListenerSelects();
   updateListenerControls();
   updateListenSummaries();
   updateDailySuggestion();
@@ -4118,22 +4134,20 @@ function handleMultiAdd() {
   updateListenSummaries();
 }
 
-function handleJuzListenerChange(changed) {
-  let from = Number(elements.juzFromSelect.value);
-  let to = Number(elements.juzToSelect.value);
+function handleJuzListenerChange(changed, source) {
+  const fromEl = source === 'listen' ? elements.listenJuzFromSelect : elements.juzFromSelect;
+  const toEl = source === 'listen' ? elements.listenJuzToSelect : elements.juzToSelect;
+  let from = Number(fromEl && fromEl.value);
+  let to = Number(toEl && toEl.value);
   if (!Number.isFinite(from) || !Number.isFinite(to)) return;
   from = Math.min(30, Math.max(1, Math.round(from)));
   to = Math.min(30, Math.max(1, Math.round(to)));
   if (to < from) {
     if (changed === 'to') from = to;
     else to = from;
-    setJuzListenerStatus(`Adjusted to Juz ${from}–${to} (To Juz cannot be before From Juz).`);
-  } else {
-    setJuzListenerStatus('');
   }
   state.juzListener = { from, to };
-  elements.juzFromSelect.value = String(from);
-  elements.juzToSelect.value = String(to);
+  syncJuzListenerSelects();
   persistJuzListener();
   updateListenSummaries();
   if (state.playbackMode === 'juz') stopAudio();
@@ -6950,6 +6964,8 @@ function installEventListeners() {
   }
   if (elements.juzFromSelect) elements.juzFromSelect.addEventListener('change', () => handleJuzListenerChange('from'));
   if (elements.juzToSelect) elements.juzToSelect.addEventListener('change', () => handleJuzListenerChange('to'));
+  if (elements.listenJuzFromSelect) elements.listenJuzFromSelect.addEventListener('change', () => handleJuzListenerChange('from', 'listen'));
+  if (elements.listenJuzToSelect) elements.listenJuzToSelect.addEventListener('change', () => handleJuzListenerChange('to', 'listen'));
   if (elements.playJuzButton) elements.playJuzButton.addEventListener('click', toggleJuzPlayback);
   elements.stopAudioButton.addEventListener('click', stopAudio);
   elements.reciterSelect.addEventListener('change', handleReciterChange);

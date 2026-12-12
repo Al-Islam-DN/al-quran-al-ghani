@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Manrope:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2026.12.12.3">
+  <link rel="stylesheet" href="styles.css?v=2026.12.12.4">
 </head>
 <body>
   <header class="site-header">
@@ -204,7 +204,7 @@
       <div class="page-heading">
         <p class="section-kicker">Listen</p>
         <h2>Multi Listener &amp; Juz Listener</h2>
-        <p>Listen across surahs without stopping. Open the reader to choose surahs, set the Juz range, and adjust Ayah repeating / Range repeating in <strong>Edit recitation</strong>.</p>
+        <p>Listen across surahs without stopping. Choose surahs and what Juz to what Juz here, and adjust Ayah repeating / Range repeating in <strong>Edit recitation</strong>.</p>
       </div>
       <div class="listen-cards">
         <section class="listen-card" aria-labelledby="listenMultiTitle">
@@ -216,8 +216,12 @@
         </section>
         <section class="listen-card" aria-labelledby="listenJuzTitle">
           <h3 id="listenJuzTitle">📿 Juz Listener</h3>
-          <p>From the start of a Juz to the end of that Juz — or to the end of another Juz.</p>
-          <p id="listenJuzSummary" class="listen-summary"></p>
+          <p>Choose what Juz to what Juz to listen to. Play Juz auto-leads you to the first ayah of your From Juz.</p>
+          <label class="control-label" for="listenJuzFromSelect">From Juz</label>
+          <select id="listenJuzFromSelect" class="select-control range-select"></select>
+          <label class="control-label" for="listenJuzToSelect">To Juz</label>
+          <select id="listenJuzToSelect" class="select-control range-select"></select>
+          <p id="listenJuzSummary" class="listen-summary" role="status" aria-live="polite"></p>
           <button id="listenPlayJuzButton" class="button button-gold" type="button">▶ Play Juz</button>
         </section>
         <section class="listen-card" aria-labelledby="listenRepeatTitle">
@@ -681,6 +685,6 @@
 
   <noscript><p class="noscript-message">This Quran reader needs JavaScript enabled to load the surahs.</p></noscript>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=2026.12.12.3"></script>
+  <script src="app.js?v=2026.12.12.4"></script>
 </body>
 </html>
