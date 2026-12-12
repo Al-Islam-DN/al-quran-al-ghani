@@ -1734,3 +1734,103 @@ body.theme-paper .mai-name-mean, body.theme-paper .mai-word-mean { color: #7a6a4
   .mai-launcher { left: 0.8rem; bottom: 0.8rem; }
   .mai-bubble { max-width: 92%; }
 }
+
+/* Multi Listener + Juz Listener (Edit recitation panel) */
+.recitation-panel .listener-group { align-items: flex-start; }
+.listener-group .control-label { flex-basis: 100%; }
+.listener-search {
+  flex: 1 1 100%; min-height: 2.55rem; padding: 0.5rem 0.8rem;
+  border: 1px solid var(--line-soft); border-radius: 999px;
+  color: var(--text); background: rgba(255,255,255,0.05); font: inherit;
+}
+.listener-search:focus-visible { border-color: var(--gold); outline: none; box-shadow: 0 0 0 4px rgba(214,183,94,0.13); }
+.recitation-panel .listener-select { flex: 1 1 auto; max-width: none; min-width: 0; }
+.listener-list { flex-basis: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: 0.4rem; }
+.listener-list:empty { display: none; }
+.listener-item {
+  display: flex; align-items: center; gap: 0.35rem;
+  padding: 0.35rem 0.55rem; border: 1px solid var(--line-soft);
+  border-radius: 0.8rem; background: rgba(255,255,255,0.04);
+}
+.listener-item-name { flex: 1 1 auto; min-width: 0; font-weight: 700; font-size: 0.9rem; }
+.listener-item button {
+  min-width: 2rem; min-height: 2rem; padding: 0.15rem 0.4rem;
+  border: 1px solid var(--line-soft); border-radius: 999px;
+  color: var(--text); background: transparent; font: inherit; cursor: pointer;
+}
+.listener-item button:disabled { opacity: 0.35; cursor: default; }
+body.theme-paper .listener-search, body.theme-paper .listener-item { background: rgba(255,255,255,0.75); }
+
+/* Specific pages: top nav, preview cards, page headings */
+.top-nav {
+  width: min(100% - 2rem, 1180px); margin: 0 auto; padding: 0.35rem 0 0.7rem;
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+}
+.top-nav-links { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.top-nav-links a {
+  padding: 0.5rem 0.9rem; border: 1px solid var(--line-soft); border-radius: 999px;
+  color: var(--text); text-decoration: none; font-weight: 700; font-size: 0.92rem;
+  background: rgba(255,255,255,0.04);
+}
+.top-nav-links a:hover { border-color: var(--gold); }
+.top-nav-links a.active { background: rgba(214,183,94,0.18); border-color: var(--gold); color: var(--gold-bright); }
+.top-nav-menu-button { display: none; }
+@media (max-width: 760px) {
+  .top-nav-menu-button { display: inline-flex; }
+  .top-nav-links { display: none; flex-basis: 100%; flex-direction: column; }
+  .top-nav-links.open { display: flex; }
+  .top-nav-links a { width: 100%; min-height: 44px; display: flex; align-items: center; }
+}
+.page-heading { margin: 1.2rem 0 1rem; }
+.page-heading h2 { margin: 0.2rem 0 0.4rem; }
+.page-preview-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.9rem; margin: 1.4rem 0 2rem;
+}
+.page-preview-card {
+  display: grid; gap: 0.35rem; padding: 1.05rem; border: 1px solid var(--line-soft);
+  border-radius: 1rem; background: rgba(255,255,255,0.04);
+  color: var(--text); text-decoration: none;
+}
+.page-preview-card:hover { border-color: var(--gold); }
+.page-preview-card span { color: var(--muted); font-size: 0.92rem; line-height: 1.4; }
+.quran-juz-picker { margin: 0.8rem 0 1.2rem; }
+.listen-cards, .about-cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem; margin-bottom: 2rem;
+}
+.listen-card, .about-card, .daily-suggestion-card {
+  padding: 1.1rem; border: 1px solid var(--line-soft); border-radius: 1rem;
+  background: rgba(255,255,255,0.04); display: grid; gap: 0.6rem; align-content: start;
+}
+.daily-suggestion-card { margin: 1rem 0; }
+.listen-summary { color: var(--gold-bright); font-weight: 700; }
+.about-card a { color: var(--gold-bright); }
+body.theme-paper .top-nav-links a,
+body.theme-paper .page-preview-card,
+body.theme-paper .listen-card,
+body.theme-paper .about-card,
+body.theme-paper .daily-suggestion-card { background: rgba(255,255,255,0.75); }
+body.theme-paper .top-nav-links a.active { color: #7c5f0e; }
+
+/* Edit recitation: floating, only after scrolling down in the reader */
+#editRecitationButton {
+  position: fixed; right: 1rem; bottom: 5.2rem; z-index: 55;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translateY(0.6rem); transition: opacity 220ms ease, transform 220ms ease, visibility 0s linear 220ms;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+}
+.reader-view.reader-scrolled #editRecitationButton {
+  opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+.reader-view.recitation-open #editRecitationButton { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* Range focus banner */
+.range-focus-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  margin: 1rem 0; padding: 0.8rem 1rem; border: 1px solid var(--gold);
+  border-radius: 1rem; background: rgba(214,183,94,0.13); font-weight: 800;
+}
+.range-focus-banner[hidden] { display: none; }
+body.theme-paper .range-focus-banner { background: rgba(214,183,94,0.22); }

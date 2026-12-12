@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Manrope:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2026.12.12.1">
+  <link rel="stylesheet" href="styles.css?v=2026.12.12.2">
 </head>
 <body>
   <header class="site-header">
@@ -37,60 +37,90 @@
     </div>
   </header>
 
+  <nav class="top-nav" aria-label="Main pages">
+    <button id="topNavMenuButton" class="button button-quiet top-nav-menu-button" type="button" aria-expanded="false" aria-controls="topNavLinks">☰ Menu</button>
+    <div id="topNavLinks" class="top-nav-links">
+      <a href="#/home" data-page-link="home">Home</a>
+      <a href="#/quran" data-page-link="quran">Quran</a>
+      <a href="#/salah" data-page-link="salah">Salah Timings</a>
+      <a href="#/daily" data-page-link="daily">Quran Daily</a>
+      <a href="#/listen" data-page-link="listen">Listen</a>
+      <a href="#/about" data-page-link="about">About</a>
+    </div>
+  </nav>
+
   <main>
     <section id="homeView" class="view home-view" aria-labelledby="pageTitle">
+      <div data-page-section="home">
       <div class="hero">
         <div class="hero-ornament" lang="ar" dir="rtl" aria-hidden="true">ٱلْقُرْآن</div>
         <p class="eyebrow">The Noble Quran</p>
         <img class="hero-logo" src="logo.webp" alt="Al-Quran Al Ghani logo" width="120" height="120">
         <h1 id="pageTitle">ال قرآن ال غنی</h1>
         <p class="tagline">Read, listen, and reflect on the Noble Quran.</p>
-        <div class="search-wrap">
-          <label class="sr-only" for="surahSearch">Search surahs</label>
-          <span class="search-icon" aria-hidden="true">⌕</span>
-          <input id="surahSearch" type="search" placeholder="Search by number, name, or meaning…" autocomplete="off">
-        </div>
         <div class="hero-actions">
           <button id="tourButton" class="button button-quiet" type="button">✦ Take a tour</button>
           <button id="randomAyahButton" class="button button-quiet" type="button" disabled>🎲 Random ayah</button>
         </div>
       </div>
 
-      <section id="continueCard" class="continue-card" hidden aria-labelledby="continueTitle">
-        <div>
-          <p class="section-kicker">Last read</p>
-          <h2 id="continueTitle">Continue reading</h2>
-          <p id="continueText"></p>
+      <nav class="page-preview-grid" aria-label="Explore Al-Quran Al Ghani">
+        <a class="page-preview-card" href="#/quran"><strong>📖 Quran</strong><span>Pick a surah or Juz and start reading.</span></a>
+        <a class="page-preview-card" href="#/salah"><strong>🕌 Salah Timings</strong><span>Today's prayer times and the next prayer countdown.</span></a>
+        <a class="page-preview-card" href="#/daily"><strong>🌅 Quran Daily</strong><span>Ayah of the Day, continue reading, and your bookmarks.</span></a>
+        <a class="page-preview-card" href="#/listen"><strong>🎧 Listen</strong><span>Multi Listener, Juz Listener, and repeating controls.</span></a>
+        <a class="page-preview-card" href="#/about"><strong>☪ About</strong><span>About Al-Quran Al Ghani and Al-Islam MD.</span></a>
+      </nav>
+      </div>
+      <div data-page-section="quran" hidden>
+      <div class="page-heading">
+        <p class="section-kicker">Quran Picking</p>
+        <h2>Choose a surah</h2>
+        <p>Search by number, name, or meaning — or jump straight to a Juz.</p>
+      </div>
+        <div class="search-wrap">
+          <label class="sr-only" for="surahSearch">Search surahs</label>
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="surahSearch" type="search" placeholder="Search by number, name, or meaning…" autocomplete="off">
         </div>
-        <button id="continueButton" class="button button-gold" type="button">Continue</button>
-      </section>
+      <div class="control-group quran-juz-picker">
+        <label class="control-label" for="quranJuzSelect">Go to Juz</label>
+        <select id="quranJuzSelect" class="select-control" aria-label="Go to juz"></select>
+      </div>
+      <div id="homeStatus" class="status-panel" role="status" aria-live="polite">
+        <div class="loading-line"></div>
+        <p>Loading the 114 surahs…</p>
+      </div>
 
-      <section id="dailyAyahCard" class="daily-ayah-card" hidden aria-labelledby="dailyAyahTitle">
-        <div class="daily-ayah-main">
-          <p class="section-kicker">Ayah of the Day</p>
-          <h2 id="dailyAyahTitle">Today's ayah</h2>
-          <p id="dailyAyahArabic" class="daily-ayah-arabic" lang="ar" dir="rtl"></p>
-          <p id="dailyAyahTranslation" class="daily-ayah-translation"></p>
-          <p id="dailyAyahRef" class="daily-ayah-ref"></p>
-        </div>
-        <div class="daily-ayah-actions">
-          <button id="dailyAyahOpen" class="button button-quiet" type="button">Open in reader</button>
-          <button id="dailyAyahShare" class="button button-gold" type="button">Share as image</button>
-        </div>
-      </section>
-
-      <section id="bookmarksSection" class="bookmarks-section" hidden aria-labelledby="bookmarksTitle">
+      <section class="quran-search-section" aria-labelledby="quranSearchTitle">
         <div class="section-heading">
           <div>
-            <p class="section-kicker">Bookmarks</p>
-            <h2 id="bookmarksTitle">Your saved ayahs</h2>
+            <p class="section-kicker">Search the Quran</p>
+            <h2 id="quranSearchTitle">Find a word or topic</h2>
           </div>
-          <button id="exportBookmarksButton" class="button button-quiet" type="button">⬇ Export bookmarks (.txt)</button>
         </div>
-        <div id="bookmarksList" class="bookmarks-list"></div>
-        <p id="bookmarksSyncNote" class="bookmarks-sync-note"></p>
+        <form id="quranSearchForm" class="quran-search-form">
+          <label class="sr-only" for="quranSearchInput">Search the English translation</label>
+          <input id="quranSearchInput" type="search" placeholder="Search the English translation — try “mercy” or “patience”…" autocomplete="off">
+          <button class="button button-gold" type="submit">Search</button>
+        </form>
+        <p id="quranSearchStatus" class="quran-search-status" role="status" aria-live="polite"></p>
+        <div id="quranSearchResults" class="quran-search-results"></div>
       </section>
 
+      <section aria-labelledby="surahListTitle">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">Surahs</p>
+            <h2 id="surahListTitle">Choose a chapter</h2>
+          </div>
+          <p id="surahCount" class="result-count"></p>
+        </div>
+        <div id="surahGrid" class="surah-grid"></div>
+        <p id="noResults" class="empty-message" hidden>No surahs match your search.</p>
+      </section>
+      </div>
+      <div data-page-section="salah" hidden>
       <section id="prayerSection" class="prayer-section" aria-labelledby="prayerTitle">
         <div class="section-heading prayer-heading">
           <div>
@@ -126,38 +156,96 @@
         <p id="prayerStatus" class="prayer-status" role="status" aria-live="polite"></p>
       </section>
 
-      <div id="homeStatus" class="status-panel" role="status" aria-live="polite">
-        <div class="loading-line"></div>
-        <p>Loading the 114 surahs…</p>
       </div>
-
-      <section class="quran-search-section" aria-labelledby="quranSearchTitle">
-        <div class="section-heading">
-          <div>
-            <p class="section-kicker">Search the Quran</p>
-            <h2 id="quranSearchTitle">Find a word or topic</h2>
-          </div>
+      <div data-page-section="daily" hidden>
+      <section id="continueCard" class="continue-card" hidden aria-labelledby="continueTitle">
+        <div>
+          <p class="section-kicker">Last read</p>
+          <h2 id="continueTitle">Continue reading</h2>
+          <p id="continueText"></p>
         </div>
-        <form id="quranSearchForm" class="quran-search-form">
-          <label class="sr-only" for="quranSearchInput">Search the English translation</label>
-          <input id="quranSearchInput" type="search" placeholder="Search the English translation — try “mercy” or “patience”…" autocomplete="off">
-          <button class="button button-gold" type="submit">Search</button>
-        </form>
-        <p id="quranSearchStatus" class="quran-search-status" role="status" aria-live="polite"></p>
-        <div id="quranSearchResults" class="quran-search-results"></div>
+        <button id="continueButton" class="button button-gold" type="button">Continue</button>
       </section>
 
-      <section aria-labelledby="surahListTitle">
+      <section id="dailyAyahCard" class="daily-ayah-card" hidden aria-labelledby="dailyAyahTitle">
+        <div class="daily-ayah-main">
+          <p class="section-kicker">Ayah of the Day</p>
+          <h2 id="dailyAyahTitle">Today's ayah</h2>
+          <p id="dailyAyahArabic" class="daily-ayah-arabic" lang="ar" dir="rtl"></p>
+          <p id="dailyAyahTranslation" class="daily-ayah-translation"></p>
+          <p id="dailyAyahRef" class="daily-ayah-ref"></p>
+        </div>
+        <div class="daily-ayah-actions">
+          <button id="dailyAyahOpen" class="button button-quiet" type="button">Open in reader</button>
+          <button id="dailyAyahShare" class="button button-gold" type="button">Share as image</button>
+        </div>
+      </section>
+
+      <section class="daily-suggestion-card" aria-labelledby="dailySuggestionTitle">
+        <p class="section-kicker">Daily recitation</p>
+        <h2 id="dailySuggestionTitle">Today's suggested listening</h2>
+        <p id="dailySuggestionText"></p>
+        <button id="dailySuggestionOpen" class="button button-gold" type="button">Open suggested surah</button>
+      </section>
+      <section id="bookmarksSection" class="bookmarks-section" hidden aria-labelledby="bookmarksTitle">
         <div class="section-heading">
           <div>
-            <p class="section-kicker">Surahs</p>
-            <h2 id="surahListTitle">Choose a chapter</h2>
+            <p class="section-kicker">Bookmarks</p>
+            <h2 id="bookmarksTitle">Your saved ayahs</h2>
           </div>
-          <p id="surahCount" class="result-count"></p>
+          <button id="exportBookmarksButton" class="button button-quiet" type="button">⬇ Export bookmarks (.txt)</button>
         </div>
-        <div id="surahGrid" class="surah-grid"></div>
-        <p id="noResults" class="empty-message" hidden>No surahs match your search.</p>
+        <div id="bookmarksList" class="bookmarks-list"></div>
+        <p id="bookmarksSyncNote" class="bookmarks-sync-note"></p>
       </section>
+
+      </div>
+      <div data-page-section="listen" hidden>
+      <div class="page-heading">
+        <p class="section-kicker">Listen</p>
+        <h2>Multi Listener &amp; Juz Listener</h2>
+        <p>Listen across surahs without stopping. Open the reader to choose surahs, set the Juz range, and adjust Ayah repeating / Range repeating in <strong>Edit recitation</strong>.</p>
+      </div>
+      <div class="listen-cards">
+        <section class="listen-card" aria-labelledby="listenMultiTitle">
+          <h3 id="listenMultiTitle">🎧 Multi Listener</h3>
+          <p>Multiple surahs, one after another, in your order. Each surah plays once.</p>
+          <p id="listenMultiSummary" class="listen-summary"></p>
+          <button id="listenPlayMultiButton" class="button button-gold" type="button">▶ Play multi</button>
+          <button id="listenOpenReaderButton" class="button button-quiet" type="button">Choose surahs in reader</button>
+        </section>
+        <section class="listen-card" aria-labelledby="listenJuzTitle">
+          <h3 id="listenJuzTitle">📿 Juz Listener</h3>
+          <p>From the start of a Juz to the end of that Juz — or to the end of another Juz.</p>
+          <p id="listenJuzSummary" class="listen-summary"></p>
+          <button id="listenPlayJuzButton" class="button button-gold" type="button">▶ Play Juz</button>
+        </section>
+        <section class="listen-card" aria-labelledby="listenRepeatTitle">
+          <h3 id="listenRepeatTitle">🔁 Repeating</h3>
+          <p id="listenRepeatSummary" class="listen-summary"></p>
+          <p>Ayah repeating repeats each ayah (max 100x). Range repeating repeats a From–To passage (max 100x). Change both in Edit recitation.</p>
+        </section>
+      </div>
+      </div>
+      <div data-page-section="about" hidden>
+      <div class="page-heading">
+        <p class="section-kicker">About</p>
+        <h2>Al-Quran Al Ghani</h2>
+        <p>Read, listen, and reflect on the Noble Quran.</p>
+      </div>
+      <div class="about-cards">
+        <section class="about-card">
+          <h3>This web / app</h3>
+          <p>All 114 surahs with Arabic and translation, 13 reciters, Ayah repeating and Range repeating up to 100x, Multi Listener and Juz Listener, Mic mode that follows your recitation, Hifz mode, word-by-word meanings, tafsir, mushaf pages, prayer times, bookmarks, and an installable offline app. Accounts are optional — everything works without signing in.</p>
+        </section>
+        <section class="about-card">
+          <h3>Made By Al-Islam MD</h3>
+          <p>Al-Quran Al Ghani is made by <strong>Al-Islam MD</strong>, a Muslim-led web development company building Quran websites, Islamic digital tools, and business websites.</p>
+          <p><a href="https://al-islam-md.netlify.app" target="_blank" rel="noopener noreferrer">Visit Al-Islam MD — al-islam-md.netlify.app</a></p>
+          <p>The “Made By Al-Islam MD” badge sits at the bottom-right of every page; hovering it re-reads the Al-Islam MD notice.</p>
+        </section>
+      </div>
+      </div>
     </section>
 
     <section id="readerView" class="view reader-view" hidden aria-labelledby="readerEnglishName">
@@ -270,6 +358,28 @@
             <select id="rangeTo" class="select-control range-select"></select>
             <button id="playRangeButton" class="button button-quiet" type="button">▶ Play range</button>
           </div>
+          <div class="control-group listener-group">
+            <span class="control-label" id="multiListenerLabel">Multi Listener</span>
+            <p class="control-help">Listen to multiple surahs one after another, in your order. Each surah plays once; Ayah repeating does not multiply it.</p>
+            <input id="multiSurahSearch" class="listener-search" type="search" placeholder="Search surahs…" aria-label="Search surahs to add">
+            <label class="sr-only" for="multiSurahSelect">Surah to add</label>
+            <select id="multiSurahSelect" class="select-control listener-select"></select>
+            <button id="multiAddButton" class="button button-quiet" type="button">+ Add surah</button>
+            <ol id="multiSurahList" class="listener-list" aria-label="Multi Listener surahs"></ol>
+            <p id="multiListenerStatus" class="control-help" role="status" aria-live="polite"></p>
+            <button id="playMultiButton" class="button button-gold" type="button">▶ Play multi</button>
+            <button id="multiClearButton" class="button button-quiet" type="button">Clear</button>
+          </div>
+          <div class="control-group listener-group">
+            <span class="control-label" id="juzListenerLabel">Juz Listener</span>
+            <p class="control-help">Listen from the start of a Juz to the end of that Juz — or to the end of another Juz. It plays once through; Ayah/Range repeating does not multiply the whole Juz.</p>
+            <label class="control-label" for="juzFromSelect">From Juz</label>
+            <select id="juzFromSelect" class="select-control range-select"></select>
+            <label class="control-label" for="juzToSelect">To Juz</label>
+            <select id="juzToSelect" class="select-control range-select"></select>
+            <p id="juzListenerStatus" class="control-help" role="status" aria-live="polite"></p>
+            <button id="playJuzButton" class="button button-gold" type="button">▶ Play Juz</button>
+          </div>
           <div class="control-group">
             <label class="control-label" for="speedSelect">Speed</label>
             <select id="speedSelect" class="select-control">
@@ -374,6 +484,10 @@
         <button class="button button-quiet page-prev" type="button">← Previous page</button>
         <span class="page-label" aria-live="polite"></span>
         <button class="button button-quiet page-next" type="button">Next page →</button>
+      </div>
+      <div id="rangeFocusBanner" class="range-focus-banner" hidden>
+        <span id="rangeFocusText"></span>
+        <button id="rangeFocusExit" class="button button-quiet" type="button">Show all ayat</button>
       </div>
       <div id="ayahList" class="ayah-list"></div>
       <div class="page-nav" hidden>
@@ -567,6 +681,6 @@
 
   <noscript><p class="noscript-message">This Quran reader needs JavaScript enabled to load the surahs.</p></noscript>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=2026.12.12.1"></script>
+  <script src="app.js?v=2026.12.12.2"></script>
 </body>
 </html>
